@@ -210,10 +210,15 @@ const p = g.__thayla.player;
 const startX = p.x;
 
 check('movimento', () => {
+  const originalFootstep = g.Sfx.footstep;
+  let footstepCount = 0;
+  g.Sfx.footstep = () => { footstepCount++; };
   hold('KeyD', true);
   step(60);
   hold('KeyD', false);
+  g.Sfx.footstep = originalFootstep;
   if (!(p.x > startX + 20)) throw new Error('x não avançou: ' + p.x);
+  if (footstepCount < 2) throw new Error('passos não tocaram durante o movimento');
 });
 
 check('controles touch', () => {
@@ -264,8 +269,31 @@ check('inventário centralizado e fecha por toque', () => {
   if (g.__thayla.getState() !== 'play') throw new Error('toque não fechou o inventário');
 });
 
+check('pausa, volume, mudo e controles', () => {
+  const originalVolume = g.Sfx.getVolume();
+  g.__thayla.setState('play');
+  press('Escape'); step(1);
+  if (g.__thayla.getState() !== 'pause') throw new Error('Esc não abriu a pausa');
+
+  const x = p.x;
+  hold('KeyD', true); step(20); hold('KeyD', false);
+  if (p.x !== x) throw new Error('jogo continuou rodando pausado');
+
+  press('ArrowDown'); step(1);
+  press('ArrowRight'); step(1);
+  if (g.Sfx.getVolume() <= originalVolume) throw new Error('volume não aumentou');
+  press('ArrowDown'); step(1);
+  press('Enter'); step(1);
+  if (!g.Sfx.isMuted()) throw new Error('opção mudo não funcionou');
+  press('Escape'); step(1);
+  if (g.__thayla.getState() !== 'play') throw new Error('Esc não retomou o jogo');
+
+  g.Sfx.setMuted(false);
+  g.Sfx.setVolume(originalVolume);
+});
+
 log('--- salas ---');
-const rooms = ['delegacia', 'praca', 'farmacia', 'esgoto', 'laboratorio', 'terraco'];
+const rooms = ['delegacia', 'praca', 'farmacia', 'esgoto', 'laboratorio', 'terraco', 'beco', 'galpao'];
 for (const r of rooms) {
   check('carrega/renderiza ' + r, () => {
     g.loadRoom(r, null);
@@ -279,6 +307,70 @@ for (const r of rooms) {
     press('Space'); step(1);
   }
 }
+
+check('rotas de exploração conectadas e depósito trancado', () => {
+  const routes = [
+    ['rua', 'rua_beco', 'beco', 'beco_rua'],
+    ['beco', 'beco_praca', 'praca', 'praca_beco'],
+    ['beco', 'beco_galpao', 'galpao', 'galpao_beco']
+  ];
+  for (const [fromId, doorId, toId, returnId] of routes) {
+    const door = g.ROOMS[fromId].doors.find(d => d.id === doorId);
+    const reverse = g.ROOMS[toId].doors.find(d => d.id === returnId);
+    if (!door || !reverse || door.to !== toId || door.toDoor !== returnId ||
+        reverse.to !== fromId || reverse.toDoor !== doorId) {
+      throw new Error('rota incompleta: ' + fromId + ' -> ' + toId);
+    }
+  }
+  if (g.ROOMS.beco.doors.find(d => d.id === 'beco_galpao').lock !== 'crowbar') {
+    throw new Error('depósito deveria exigir pé de cabra');
+  }
+  g.loadRoom('beco', { x: 400, y: 200 });
+  g.__thayla.setState('play');
+  g.__thayla.flags().crowbar = false;
+  const depotDoor = g.ROOMS.beco.doors.find(d => d.id === 'beco_galpao');
+  g.useDoor(depotDoor);
+  if (g.__thayla.getRoom().id !== 'beco') throw new Error('depósito abriu sem pé de cabra');
+  g.__thayla.flags().crowbar = true;
+  g.useDoor(depotDoor);
+  step(50);
+  if (g.__thayla.getRoom().id !== 'galpao') throw new Error('rota não entrou no depósito');
+  g.useDoor(g.ROOMS.galpao.doors[0]);
+  step(50);
+  if (g.__thayla.getRoom().id !== 'beco') throw new Error('saída do depósito não funcionou');
+});
+
+check('caixote derrubado por tiro, loot e persistência', () => {
+  g.loadRoom('rua', { x: 300, y: 390 });
+  g.__thayla.setState('play');
+  const room = g.__thayla.getRoom();
+  const crate = room.breakables.find(c => c.crateId === 'rua_supplies');
+  if (!crate) throw new Error('caixote não carregou');
+  crate.hp = 1;
+  g.bullets.push({
+    x: crate.x - 4, y: crate.y + crate.h / 2,
+    vx: 100, vy: 0, life: 1, dmg: 20
+  });
+  g.updateBullets(0.1);
+  if (!crate.broken) throw new Error('tiro não quebrou o caixote');
+  const drop = room.items.find(it => it.uid === 'drop_rua_supplies');
+  if (!drop || drop.t !== 'ammo9') throw new Error('munição não apareceu');
+  const ammoBefore = g.__thayla.inv().ammo9;
+  g.loadRoom('delegacia', { x: 480, y: 400 });
+  g.loadRoom('rua', { x: 300, y: 390 });
+  const persistedDrop = g.__thayla.getRoom().items.find(it => it.uid === 'drop_rua_supplies');
+  if (!g.__thayla.getRoom().breakables.find(c => c.crateId === 'rua_supplies').broken || !persistedDrop) {
+    throw new Error('caixote ou munição não persistiu ao trocar de sala');
+  }
+  g.takeItem(persistedDrop);
+  if (g.__thayla.inv().ammo9 !== ammoBefore + 8) throw new Error('munição não foi coletada');
+  g.saveGame();
+  g.backToTitle();
+  g.loadGame();
+  if (g.__thayla.getRoom().items.some(it => it.uid === 'drop_rua_supplies')) {
+    throw new Error('loot coletado reapareceu após save/load');
+  }
+});
 
 log('--- documentos ---');
 check('abre e fecha doc', () => {
@@ -331,6 +423,36 @@ check('zumbi morre', () => {
   if (!z.dead) throw new Error('não morreu');
 });
 
+check('zumbis gemem e fazem passos', () => {
+  g.loadRoom('rua', { x: 400, y: 300 });
+  g.__thayla.setState('play');
+  const z = g.__thayla.getRoom().enemies.find(e => e.type === 'walker');
+  z.x = p.x + 100; z.y = p.y; z.awake = true; z.groanCd = 0.05; z.stepCd = 0.05;
+  const originalGroan = g.Sfx.zombieGroan;
+  const originalStep = g.Sfx.zombieStep;
+  let groans = 0, steps = 0;
+  g.Sfx.zombieGroan = () => { groans++; };
+  g.Sfx.zombieStep = () => { steps++; };
+  g.updateBasicEnemy(z, 0.1);
+  g.Sfx.zombieGroan = originalGroan;
+  g.Sfx.zombieStep = originalStep;
+  if (!groans || !steps) throw new Error('som de zumbi ausente');
+});
+
+check('ataque toca impacto e dor', () => {
+  const originalHit = g.Sfx.hit;
+  const originalHurt = g.Sfx.hurt;
+  let hit = 0, hurt = 0;
+  g.Sfx.hit = () => { hit++; };
+  g.Sfx.hurt = () => { hurt++; };
+  p.hp = 100; p.dead = false; p.inv = 0; p.dodge = 0;
+  g.__thayla.setState('play');
+  g.damagePlayer(1, p.x + 1, p.y);
+  g.Sfx.hit = originalHit;
+  g.Sfx.hurt = originalHurt;
+  if (!hit || !hurt) throw new Error('efeitos do ataque não tocaram');
+});
+
 check('rainha e raul existem', () => {
   g.loadRoom('esgoto', { x: 500, y: 400 });
   g.__thayla.setState('play');
@@ -338,6 +460,30 @@ check('rainha e raul existem', () => {
   g.loadRoom('terraco', { x: 400, y: 400 });
   g.__thayla.setState('play');
   if (!g.__thayla.getRoom().enemies.some(e => e.type === 'raul')) throw new Error('sem raul');
+});
+
+check('brute muta e permanece mutante ao reentrar', () => {
+  g.loadRoom('praca', { x: 600, y: 560 });
+  g.__thayla.setState('play');
+  const brute = g.__thayla.getRoom().enemies.find(e => e.type === 'brute');
+  if (!brute) throw new Error('brute não carregou');
+  brute.mutateChance = 1;
+  const originalRandom = Math.random;
+  try {
+    Math.random = () => 0;
+    g.hurtEnemy(brute, 999, 1, 0);
+    if (!brute.transformPending) throw new Error('morte não iniciou transformação');
+    g.updateEnemies(1);
+  } finally {
+    Math.random = originalRandom;
+  }
+  if (!brute.transformed || brute.dead) throw new Error('brute não voltou como mutante');
+  g.loadRoom('rua', { x: 500, y: 300 });
+  g.loadRoom('praca', { x: 600, y: 560 });
+  const mutant = g.__thayla.getRoom().enemies.find(e => e.uid === brute.uid);
+  if (!mutant || !mutant.transformed) throw new Error('mutação não persistiu');
+  g.hurtEnemy(mutant, 999, 1, 0);
+  if (!mutant.dead || !g.world.praca.killed[mutant.uid]) throw new Error('morte final não persistiu');
 });
 
 log('--- síntese e finais ---');
@@ -355,6 +501,74 @@ check('final da cura', () => {
   step(90);
   press('Enter'); step(2);
   if (g.__thayla.getState() !== 'title') throw new Error('não voltou ao menu: ' + g.__thayla.getState());
+});
+
+check('transformação do Raul e diálogo de resgate', () => {
+  const f = g.__thayla.flags();
+  f.raul_intro = true;
+  f.raul_fight = true;
+  g.loadRoom('terraco', { x: 400, y: 400 });
+  const raul = g.__thayla.getRoom().enemies.find(e => e.type === 'raul');
+  g.hurtEnemy(raul, 610, 1, 0);
+  if (g.__thayla.getState() !== 'dialogue') throw new Error('transformação não iniciou o diálogo');
+  if (raul.form !== 'monster' || !f.raul_transformed) throw new Error('Raul não mudou de forma');
+  for (let i = 0; i < 20 && g.__thayla.getState() === 'dialogue'; i++) {
+    press('KeyE'); step(1);
+  }
+  if (!f.raul_fight) throw new Error('confronto não retomou após a fala');
+  g.defeatRaul(raul);
+  for (let i = 0; i < 30 && g.__thayla.getState() === 'dialogue'; i++) {
+    press('KeyE'); step(1);
+  }
+  if (g.__thayla.getState() !== 'choice') throw new Error('derrota não abriu a escolha final');
+});
+
+check('escolhas levam aos três finais', () => {
+  const f = g.__thayla.flags();
+  f.cure = false;
+  g.showFinalChoice();
+  step(1);
+  press('Enter'); step(1);
+  if (g.__thayla.getState() !== 'choice') throw new Error('cura indisponível foi aceita');
+  press('ArrowDown'); step(1);
+  press('Enter'); step(1);
+  if (g.__thayla.getState() !== 'ending' || g.ending.id !== 'shoot') {
+    throw new Error('opção de atirar não iniciou o final');
+  }
+  g.backToTitle();
+
+  f.cure = true;
+  const routes = [
+    { index: 0, id: 'cure' },
+    { index: 1, id: 'shoot' },
+    { index: 2, id: 'leave' }
+  ];
+  for (const route of routes) {
+    g.showFinalChoice();
+    step(1);
+    for (let i = 0; i < route.index; i++) { press('ArrowDown'); step(1); }
+    press('Enter'); step(1);
+    if (g.__thayla.getState() !== 'ending' || g.ending.id !== route.id) {
+      throw new Error(route.id + ' não abriu: ' + g.__thayla.getState());
+    }
+    step(600);
+    press('Enter'); step(1);
+    if (g.__thayla.getState() !== 'title') throw new Error(route.id + ' não voltou ao menu');
+  }
+});
+
+check('escolha final por toque/clique', () => {
+  g.showFinalChoice();
+  step(1);
+  const rect = g.choiceRects[2];
+  g.Input.mouse.cx = (rect.x + rect.w / 2) * g.Render.scale + g.Render.ox;
+  g.Input.mouse.cy = (rect.y + rect.h / 2) * g.Render.scale + g.Render.oy;
+  g.Input.mouse.clicked = true;
+  step(1);
+  if (g.__thayla.getState() !== 'ending' || g.ending.id !== 'leave') {
+    throw new Error('clique não iniciou o final');
+  }
+  g.backToTitle();
 });
 
 log('--- save/load ---');

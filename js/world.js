@@ -466,6 +466,10 @@ var Art = (function () {
         g.strokeStyle = '#2a2118'; g.lineWidth = 2;
         g.beginPath(); g.moveTo(x + 4, y + 4); g.lineTo(x + w - 4, y + h - 4);
         g.moveTo(x + w - 4, y + 4); g.lineTo(x + 4, y + h - 4); g.stroke();
+        if (p.breakable) {
+          fillRect(g, x + w / 2 - 5, y + h / 2 - 3, 10, 6, '#8a3026');
+          fillRect(g, x + w / 2 - 3, y + h / 2 - 2, 6, 4, '#d6ad56');
+        }
         break;
 
       case 'console':
@@ -873,12 +877,81 @@ var Art = (function () {
     g.globalAlpha = 1;
   }
 
+  function drawBrute(g, e, t) {
+    var mutated = e.form === 'abomination';
+    var scale = mutated ? 1.28 : 1;
+    var bob = Math.sin(t * (mutated ? 8 : 4) + e.seed) * 1.1;
+    var skin = e.flash > 0 ? '#c1a0b0' : (mutated ? '#693b5c' : '#51404b');
+    var cloth = mutated ? '#2b1d2b' : '#34313a';
+    var ax = Math.cos(e.aim), ay = Math.sin(e.aim);
+
+    drawShadow(g, e.x, e.y + 9 * scale, 13 * scale, 4.5, 0.4);
+    legs(g, e.x, e.y, Math.sin(e.walkT * 5) * 1.5, '#30262e', '#1d191f');
+    fillEllipse(g, e.x, e.y - 2 + bob, 11 * scale, 13 * scale, skin);
+    fillRect(g, e.x - 8 * scale, e.y - 9 * scale + bob, 16 * scale, 13 * scale, cloth);
+    fillRect(g, e.x - 5 * scale, e.y - 8 * scale + bob, 3 * scale, 11 * scale, '#6d3042');
+    g.strokeStyle = skin;
+    g.lineWidth = 4 * scale;
+    g.beginPath();
+    g.moveTo(e.x - 7 * scale, e.y - 5 + bob);
+    g.lineTo(e.x - 13 * scale + ax * 7, e.y + ay * 7 + bob);
+    g.moveTo(e.x + 7 * scale, e.y - 5 + bob);
+    g.lineTo(e.x + 13 * scale + ax * 9, e.y + ay * 9 + bob);
+    g.stroke();
+
+    fillEllipse(g, e.x + ax * 3, e.y - 14 * scale + bob, 6 * scale, 6 * scale, '#8f726d');
+    fillRect(g, e.x + ax * 3 - 4 * scale, e.y - 16 * scale + bob,
+      8 * scale, 2 * scale, '#231821');
+    fillRect(g, e.x + ax * 3 - 3 * scale, e.y - 16 * scale + bob,
+      2 * scale, 1.5 * scale, '#ff4838');
+    fillRect(g, e.x + ax * 3 + 1 * scale, e.y - 16 * scale + bob,
+      2 * scale, 1.5 * scale, '#ff4838');
+    if (mutated || e.transformPending) {
+      g.globalAlpha = 0.55 + Math.sin(t * 12) * 0.3;
+      fillCircle(g, e.x, e.y - 2 + bob, 5 * scale, '#cf3a4b');
+      g.globalAlpha = 1;
+    }
+  }
+
   function drawRaul(g, e, t, kneeling) {
     var bob = kneeling ? 0 : Math.sin(e.walkT * 8) * 1.2;
     var step = kneeling ? 0 : Math.sin(e.walkT * 8) * 2.2;
     var hurt = e && e.flash > 0;
 
     drawShadow(g, e.x, e.y + 8, 7.5, 3, 0.34);
+    if (!kneeling && e.form === 'monster') {
+      var pulse = 0.7 + Math.sin(t * 9) * 0.3;
+      var ax = Math.cos(e.aim), ay = Math.sin(e.aim);
+      drawShadow(g, e.x, e.y + 11, 15, 5, 0.42);
+      fillEllipse(g, e.x, e.y - 2 + bob, 12, 15, hurt ? '#b088a0' : '#56364e');
+      fillEllipse(g, e.x - 1, e.y - 5 + bob, 8, 10, '#765066');
+      g.strokeStyle = '#40283f';
+      g.lineWidth = 3.5;
+      g.beginPath();
+      g.moveTo(e.x - 7, e.y - 4 + bob);
+      g.lineTo(e.x - 12 + ax * 7, e.y + ay * 7 + bob);
+      g.moveTo(e.x + 7, e.y - 4 + bob);
+      g.lineTo(e.x + 12 + ax * 9, e.y + ay * 9 + bob);
+      g.stroke();
+      g.strokeStyle = '#8b5570';
+      g.lineWidth = 1.5;
+      for (var tendril = -1; tendril <= 1; tendril++) {
+        g.beginPath();
+        g.moveTo(e.x + tendril * 5, e.y + 3 + bob);
+        g.lineTo(e.x + tendril * 9 - ax * 5, e.y + 11 + bob + Math.sin(t * 6 + tendril) * 2);
+        g.stroke();
+      }
+      fillEllipse(g, e.x + ax * 4, e.y - 11 + bob, 5, 6, '#a98b83');
+      fillRect(g, e.x + ax * 3 - 4, e.y - 13 + bob, 8, 2, '#291722');
+      fillRect(g, e.x + ax * 3 - 3, e.y - 13 + bob, 2, 1, '#ff4838');
+      fillRect(g, e.x + ax * 3 + 1, e.y - 13 + bob, 2, 1, '#ff4838');
+      fillRect(g, e.x + ax * 3 - 2, e.y - 8 + bob, 5, 1.5, '#ded0c0');
+      g.globalAlpha = pulse;
+      fillCircle(g, e.x + 1, e.y - 2 + bob, 2.2, '#cf3a4b');
+      g.globalAlpha = 1;
+      return;
+    }
+
     if (kneeling) {
       g.fillStyle = '#c9c6bb';
       g.fillRect(e.x - 6, e.y - 5, 12, 11);
@@ -949,6 +1022,7 @@ var Art = (function () {
     drawZombie: drawZombie,
     drawCrawler: drawCrawler,
     drawQueen: drawQueen,
+    drawBrute: drawBrute,
     drawRaul: drawRaul,
     drawTick: drawTick,
     prop: prop

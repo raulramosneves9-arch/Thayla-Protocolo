@@ -54,7 +54,7 @@ function render() {
   var g = GCTX;
   if (document.body && document.body.classList) {
     document.body.classList.toggle('touch-modal',
-      state === 'dialogue' || state === 'doc' || state === 'inv');
+      state === 'dialogue' || state === 'doc' || state === 'inv' || state === 'pause');
   }
   g.setTransform(1, 0, 0, 1, 0, 0);
   g.fillStyle = '#04060a';
@@ -89,6 +89,7 @@ function drawScene(g) {
   if (room.base) g.drawImage(room.base, 0, 0);
   else { g.fillStyle = '#101318'; g.fillRect(0, 0, room.w, room.h); }
 
+  drawBreakables(g);
   drawBlood(g);
   drawDoorFrames(g);
   drawNotes(g);
@@ -108,6 +109,18 @@ function drawScene(g) {
     g.fillRect(0, 0, VIEW_W, VIEW_H);
   }
   drawVignette(g);
+}
+
+function drawBreakables(g) {
+  if (!room.breakables) return;
+  for (var i = 0; i < room.breakables.length; i++) {
+    var crate = room.breakables[i];
+    if (!crate.broken) continue;
+    fillRect(g, crate.x - 1, crate.y - 1, crate.w + 2, crate.h + 2, '#171819');
+    fillRect(g, crate.x + 3, crate.y + crate.h * 0.3, crate.w - 6, 4, '#765638');
+    fillRect(g, crate.x + 6, crate.y + crate.h * 0.62, crate.w - 12, 3, '#9a7448');
+    fillRect(g, crate.x + crate.w * 0.45, crate.y + 3, 3, crate.h - 6, '#5c4430');
+  }
 }
 
 function drawBlood(g) {
@@ -229,6 +242,10 @@ function drawEnemies(g) {
   for (var i = 0; i < room.enemies.length; i++) {
     var e = room.enemies[i];
     if (e.dead) {
+      if (e.transformPending) {
+        Art.drawBrute(g, e, tGlobal);
+        continue;
+      }
       if (e.type === 'raul' && e.kneeling) {
         Art.drawRaul(g, e, tGlobal, true);
         continue;
@@ -244,6 +261,7 @@ function drawEnemies(g) {
     else if (e.type === 'crawler') Art.drawCrawler(g, e, tGlobal);
     else if (e.type === 'tick') Art.drawTick(g, e, tGlobal);
     else if (e.type === 'queen') Art.drawQueen(g, e, tGlobal);
+    else if (e.type === 'brute') Art.drawBrute(g, e, tGlobal);
     else if (e.type === 'raul') Art.drawRaul(g, e, tGlobal, false);
 
     /* telegrafia de ataque */
@@ -255,7 +273,7 @@ function drawEnemies(g) {
     }
 
     /* barra de vida de chefe */
-    if (e.type === 'queen' || e.type === 'raul') {
+    if (e.type === 'queen' || e.type === 'raul' || e.type === 'brute') {
       if (e.hp < e.maxhp) {
         var bw = 56, bx = e.x - bw / 2, by = e.y - e.hh - 18;
         fillRect(g, bx - 1, by - 1, bw + 2, 5, 'rgba(0,0,0,0.7)');

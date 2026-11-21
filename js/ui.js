@@ -4,7 +4,9 @@
 
 var titleMenu = 0;
 var invRects = [], keypadRects = [], choiceRects = [], invCloseRect = null, invPanel = null;
-var docCloseRect = null;
+var docCloseRect = null, pauseRects = [];
+var dlg = null, doc = null, keypadUI = null, choiceUI = null, ending = null;
+var pauseUI = null;
 
 /* ---------- utilidades de UI ---------- */
 
@@ -546,6 +548,7 @@ function drawKeypad(g) {
 
 function showChoice(options) {
   choiceUI = { options: options, index: 0 };
+  choiceRects = [];
   state = 'choice';
 }
 
@@ -622,11 +625,12 @@ function drawDead(g) {
 }
 
 function showEnding(id) {
+  if (!LORE.endings[id]) return;
   ending = { id: id, t: 0 };
   state = 'ending';
   fadeA = 1;
   Sfx.setRain(0.15);
-  Sfx.ending();
+  Sfx.ending(id);
 }
 
 function updateEnding(dt) {
@@ -1019,13 +1023,122 @@ function drawTutorial(g) {
 }
 
 /* =========================================================
+   PAUSA E INFORMAÇÕES
+   ========================================================= */
+
+function openPauseMenu() {
+  pauseUI = { index: 0 };
+  pauseRects = [];
+  state = 'pause';
+  Sfx.ui();
+}
+
+function closePauseMenu() {
+  pauseUI = null;
+  state = 'play';
+  Sfx.ui();
+}
+
+function adjustPauseVolume(amount) {
+  Sfx.setVolume(Sfx.getVolume() + amount);
+}
+
+function activatePauseOption(index) {
+  if (index === 0) closePauseMenu();
+  else if (index === 2) Sfx.toggleMute();
+  else if (index === 3) backToTitle();
+}
+
+function updatePause() {
+  if (!pauseUI) { closePauseMenu(); return; }
+  if (Input.hit('Escape')) { closePauseMenu(); return; }
+
+  if (Input.anyHit(['ArrowDown', 'KeyS'])) {
+    pauseUI.index = (pauseUI.index + 1) % 4;
+    Sfx.ui();
+  }
+  if (Input.anyHit(['ArrowUp', 'KeyW'])) {
+    pauseUI.index = (pauseUI.index + 3) % 4;
+    Sfx.ui();
+  }
+
+  if (pauseUI.index === 1) {
+    if (Input.anyHit(['ArrowLeft', 'KeyA'])) adjustPauseVolume(-0.05);
+    if (Input.anyHit(['ArrowRight', 'KeyD', 'Enter', 'KeyE'])) adjustPauseVolume(0.05);
+  } else if (Input.hit('Enter') || Input.hit('KeyE')) {
+    activatePauseOption(pauseUI.index);
+    return;
+  }
+
+  if (!Input.mouse.clicked) return;
+  for (var i = 0; i < pauseRects.length; i++) {
+    var r = pauseRects[i];
+    if (Input.mouse.x < r.x || Input.mouse.x > r.x + r.w ||
+        Input.mouse.y < r.y || Input.mouse.y > r.y + r.h) continue;
+
+    pauseUI.index = r.index;
+    if (r.index === 1 && r.slider &&
+        Input.mouse.x >= r.slider.x && Input.mouse.x <= r.slider.x + r.slider.w) {
+      adjustPauseVolume(((Input.mouse.x - r.slider.x) / r.slider.w) - Sfx.getVolume());
+    } else activatePauseOption(r.index);
+    return;
+  }
+}
+
+function drawPauseMenu(g) {
+  if (!pauseUI) return;
+  g.fillStyle = 'rgba(2,4,8,0.78)';
+  g.fillRect(0, 0, VIEW_W, VIEW_H);
+
+  var x = VIEW_W / 2 - 158, y = 24, w = 316, h = 222;
+  panelBox(g, x, y, w, h, 0.97);
+  text(g, 'PAUSA / INFORMAÇÕES', VIEW_W / 2, y + 22, 9, '#e0e9f0', 'center', true);
+  g.fillStyle = 'rgba(120,150,175,0.35)';
+  g.fillRect(x + 14, y + 30, w - 28, 1);
+
+  var labels = ['CONTINUAR', 'VOLUME GERAL', Sfx.isMuted() ? 'SOM: MUDO' : 'SOM: ATIVO', 'VOLTAR AO MENU'];
+  pauseRects = [];
+  for (var i = 0; i < labels.length; i++) {
+    var rowY = y + 37 + i * 25;
+    var selected = pauseUI.index === i;
+    if (selected) {
+      g.fillStyle = 'rgba(120,160,200,0.15)';
+      g.fillRect(x + 12, rowY, w - 24, 21);
+    }
+    text(g, (selected ? '▸ ' : '  ') + labels[i], x + 23, rowY + 14, 7.3,
+      selected ? '#f0e2c0' : '#a8bfd0', 'left', selected);
+    var rect = { x: x + 12, y: rowY, w: w - 24, h: 21, index: i };
+    if (i === 1) {
+      var slider = { x: x + 205, y: rowY + 8, w: 70, h: 6 };
+      rect.slider = slider;
+      fillRect(g, slider.x, slider.y, slider.w, slider.h, '#273642');
+      fillRect(g, slider.x, slider.y, slider.w * Sfx.getVolume(), slider.h, '#8fb0c8');
+      fillCircle(g, slider.x + slider.w * Sfx.getVolume(), slider.y + 3, 3.2, '#f0e2c0');
+      text(g, Math.round(Sfx.getVolume() * 100) + '%', x + w - 24, rowY + 14, 6.2, '#dce8f2', 'right');
+    } else if (i === 2) {
+      text(g, '[M]', x + w - 24, rowY + 14, 6.2, '#6f8a9e', 'right');
+    }
+    pauseRects.push(rect);
+  }
+
+  g.fillStyle = 'rgba(120,150,175,0.25)';
+  g.fillRect(x + 14, y + 142, w - 28, 1);
+  text(g, 'WASD mover · Mouse mirar / atirar · F faca · ESPAÇO esquiva', VIEW_W / 2,
+    y + 157, 5.3, '#9bb0c0', 'center');
+  text(g, 'E interagir · TAB / I bolsa · H erva · Q arma · M som', VIEW_W / 2,
+    y + 169, 5.3, '#9bb0c0', 'center');
+  text(g, '↑/↓ escolher · ←/→ volume · ENTER confirmar · ESC continuar', VIEW_W / 2,
+    y + 195, 5.3, '#647c8f', 'center');
+}
+
+/* =========================================================
    OVERLAY GERAL
    ========================================================= */
 
 function drawOverlayUI(g) {
   g.setTransform(Render.scale, 0, 0, Render.scale, Render.ox, Render.oy);
 
-  if (state === 'play' || state === 'dead') {
+  if (state === 'play' || state === 'pause' || state === 'dead') {
     drawHUD(g);
     drawPrompt(g);
   }
@@ -1036,6 +1149,7 @@ function drawOverlayUI(g) {
   if (state === 'inv') drawInventory(g);
   if (state === 'keypad') drawKeypad(g);
   if (state === 'choice') drawChoice(g);
+  if (state === 'pause') drawPauseMenu(g);
   if (state === 'dead') drawDead(g);
   if (state === 'ending') drawEnding(g);
 

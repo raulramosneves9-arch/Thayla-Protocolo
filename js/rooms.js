@@ -17,7 +17,7 @@ window.ROOMS = {
     walls: [
       [0, 0, 560, 150], [720, 0, 304, 150],
       [0, 470, 1024, 106],
-      [0, 150, 16, 320],
+      [0, 150, 16, 94], [0, 324, 16, 146],
       [1008, 150, 16, 90], [1008, 340, 16, 130]
     ],
 
@@ -26,6 +26,8 @@ window.ROOMS = {
       { t: 'barricade', x: 840, y: 186, w: 84, h: 16, solid: true },
       { t: 'dumpster', x: 596, y: 418, w: 54, h: 36, solid: true },
       { t: 'barrel', x: 420, y: 432, w: 20, h: 20, solid: true, fire: true },
+      { t: 'crate', x: 330, y: 390, w: 34, h: 34, solid: true,
+        breakable: true, crateId: 'rua_supplies', ammo: 8 },
       { t: 'body', x: 250, y: 344, w: 20, h: 8 },
       { t: 'trash', x: 70, y: 184, w: 22, h: 14 },
       { t: 'lamp', x: 300, y: 146, w: 6, h: 4 },
@@ -44,6 +46,12 @@ window.ROOMS = {
         x: 996, y: 250, w: 28, h: 80, ix: 982, iy: 290,
         to: 'praca', toDoor: 'praca_rua',
         arrive: { x: 950, y: 290 }
+      },
+      {
+        id: 'rua_beco', label: 'Beco do Mercado',
+        x: 0, y: 244, w: 26, h: 80, ix: 32, iy: 284,
+        to: 'beco', toDoor: 'beco_rua',
+        arrive: { x: 38, y: 234 }
       }
     ],
 
@@ -87,6 +95,8 @@ window.ROOMS = {
       { t: 'locker', x: 640, y: 24, w: 190, h: 34, solid: true },
       { t: 'cabinet', x: 838, y: 46, w: 60, h: 66, solid: true },
       { t: 'desk', x: 700, y: 360, w: 140, h: 52, solid: true },
+      { t: 'crate', x: 558, y: 368, w: 34, h: 34, solid: true,
+        breakable: true, crateId: 'delegacia_supplies', ammo: 8 },
       { t: 'bars', x: 60, y: 300, w: 200, h: 10, solid: true },
       { t: 'bars', x: 60, y: 300, w: 10, h: 140, solid: true },
       { t: 'bars', x: 250, y: 300, w: 10, h: 140, solid: true },
@@ -144,7 +154,7 @@ window.ROOMS = {
     walls: [
       [0, 0, 520, 140], [600, 0, 520, 140],
       [0, 0, 16, 200], [0, 300, 16, 340],
-      [1104, 0, 16, 640],
+      [1104, 0, 16, 240], [1104, 330, 16, 310],
       [0, 620, 1120, 20]
     ],
 
@@ -155,6 +165,8 @@ window.ROOMS = {
       { t: 'tree', x: 960, y: 180, w: 46, h: 46, solid: true },
       { t: 'bench', x: 300, y: 470, w: 72, h: 22, solid: true },
       { t: 'bench', x: 800, y: 300, w: 72, h: 22, solid: true },
+      { t: 'crate', x: 1014, y: 356, w: 34, h: 34, solid: true,
+        breakable: true, crateId: 'praca_supplies', ammo: 8 },
       { t: 'barricade', x: 600, y: 176, w: 90, h: 16, solid: true },
       { t: 'body', x: 380, y: 360, w: 20, h: 8 },
       { t: 'lamp', x: 300, y: 136, w: 6, h: 4 },
@@ -182,6 +194,12 @@ window.ROOMS = {
         to: 'esgoto', toDoor: 'esgoto_praca',
         lock: 'crowbar', lockMsg: 'A tampa está soldada. Preciso de um pé de cabra.',
         arrive: { x: 661, y: 556 }
+      },
+      {
+        id: 'praca_beco', label: 'Beco do Mercado',
+        x: 1094, y: 240, w: 26, h: 90, ix: 1080, iy: 285,
+        to: 'beco', toDoor: 'beco_praca',
+        arrive: { x: 1062, y: 285 }
       }
     ],
 
@@ -197,7 +215,8 @@ window.ROOMS = {
     enemies: [
       { t: 'walker', x: 700, y: 220 },
       { t: 'walker', x: 900, y: 520 },
-      { t: 'crawler', x: 420, y: 520 }
+      { t: 'crawler', x: 420, y: 520 },
+      { t: 'brute', x: 800, y: 390, mutateChance: 0.4 }
     ],
 
     lights: [
@@ -227,6 +246,8 @@ window.ROOMS = {
       { t: 'shelf', x: 500, y: 210, w: 190, h: 40, solid: true },
       { t: 'counter', x: 290, y: 350, w: 210, h: 44, solid: true },
       { t: 'cabinet', x: 700, y: 300, w: 50, h: 60, solid: true },
+      { t: 'crate', x: 328, y: 260, w: 34, h: 34, solid: true,
+        breakable: true, crateId: 'farmacia_supplies', ammo: 8 },
       { t: 'body', x: 200, y: 300, w: 20, h: 8 }
     ],
 
@@ -283,7 +304,10 @@ window.ROOMS = {
       { t: 'pillar', x: 760, y: 340, w: 46, h: 46, solid: true },
       { t: 'pipe', x: 20, y: 440, w: 170, h: 20, solid: true },
       { t: 'pipe', x: 840, y: 470, w: 164, h: 20, solid: true },
-      { t: 'crate', x: 120, y: 100, w: 34, h: 34, solid: true },
+      { t: 'crate', x: 120, y: 100, w: 34, h: 34, solid: true,
+        breakable: true, crateId: 'esgoto_supplies_1', ammo: 8 },
+      { t: 'crate', x: 840, y: 350, w: 34, h: 34, solid: true,
+        breakable: true, crateId: 'esgoto_supplies_2', ammo: 8 },
       { t: 'barrel', x: 900, y: 100, w: 20, h: 20, solid: true },
       { t: 'body', x: 600, y: 486, w: 20, h: 8 }
     ],
@@ -344,6 +368,8 @@ window.ROOMS = {
       { t: 'fusebox', x: 60, y: 24, w: 34, h: 26 },
       { t: 'tube', x: 104, y: 200, w: 26, h: 120, solid: true },
       { t: 'cabinet', x: 700, y: 400, w: 50, h: 50, solid: true },
+      { t: 'crate', x: 548, y: 408, w: 34, h: 34, solid: true,
+        breakable: true, crateId: 'lab_supplies', ammo: 8 },
       { t: 'elevator', x: 858, y: 40, w: 72, h: 74, solid: true },
       { t: 'body', x: 300, y: 450, w: 20, h: 8 }
     ],
@@ -371,7 +397,8 @@ window.ROOMS = {
     enemies: [
       { t: 'walker', x: 400, y: 430 },
       { t: 'walker', x: 700, y: 270 },
-      { t: 'crawler', x: 880, y: 220 }
+      { t: 'crawler', x: 880, y: 220 },
+      { t: 'brute', x: 520, y: 440, mutateChance: 0.35 }
     ],
 
     interacts: [
@@ -406,8 +433,10 @@ window.ROOMS = {
       { t: 'antenna', x: 396, y: 60, w: 10, h: 44 },
       { t: 'barrel', x: 110, y: 380, w: 22, h: 22, solid: true },
       { t: 'barrel', x: 680, y: 380, w: 22, h: 22, solid: true },
-      { t: 'crate', x: 700, y: 200, w: 34, h: 34, solid: true },
-      { t: 'crate', x: 62, y: 210, w: 34, h: 34, solid: true },
+      { t: 'crate', x: 700, y: 200, w: 34, h: 34, solid: true,
+        breakable: true, crateId: 'terraco_supplies_1', ammo: 6 },
+      { t: 'crate', x: 62, y: 210, w: 34, h: 34, solid: true,
+        breakable: true, crateId: 'terraco_supplies_2', ammo: 6 },
       { t: 'helipad', x: 400, y: 300, w: 150, h: 150 }
     ],
 
@@ -428,6 +457,111 @@ window.ROOMS = {
 
     lights: [
       { x: 400, y: 120, r: 150, c: '#ff5a4a' }
+    ]
+  },
+
+  /* ---------------------------------------- BECO DO MERCADO */
+  beco: {
+    name: 'Beco do Mercado',
+    theme: 'street',
+    w: 800, h: 480,
+    dark: 0.58,
+    rain: true,
+
+    walls: [
+      [0, 0, 520, 18], [600, 0, 200, 18], [0, 462, 800, 18],
+      [0, 18, 18, 172], [0, 280, 18, 182],
+      [782, 18, 18, 172], [782, 280, 18, 182]
+    ],
+
+    props: [
+      { t: 'dumpster', x: 110, y: 90, w: 54, h: 36, solid: true },
+      { t: 'crate', x: 260, y: 326, w: 34, h: 34, solid: true,
+        breakable: true, crateId: 'beco_supplies', ammo: 8 },
+      { t: 'barrel', x: 680, y: 360, w: 22, h: 22, solid: true },
+      { t: 'body', x: 432, y: 380, w: 20, h: 8 }
+    ],
+
+    doors: [
+      {
+        id: 'beco_rua', label: 'Rua XV',
+        x: 0, y: 190, w: 26, h: 90, ix: 34, iy: 235,
+        to: 'rua', toDoor: 'rua_beco',
+        arrive: { x: 38, y: 284 }
+      },
+      {
+        id: 'beco_praca', label: 'Praça Central',
+        x: 774, y: 190, w: 26, h: 90, ix: 760, iy: 235,
+        to: 'praca', toDoor: 'praca_beco',
+        arrive: { x: 1062, y: 285 }
+      },
+      {
+        id: 'beco_galpao', label: 'Depósito — pé de cabra',
+        x: 520, y: 0, w: 80, h: 28, ix: 560, iy: 42,
+        to: 'galpao', toDoor: 'galpao_beco',
+        lock: 'crowbar', lockMsg: 'A porta emperrou. Um pé de cabra pode abrir.',
+        arrive: { x: 400, y: 418 }
+      }
+    ],
+
+    items: [
+      { t: 'ammo9', x: 190, y: 390, n: 6 },
+      { t: 'herb', x: 730, y: 90 }
+    ],
+    notes: [{ id: 'rota', x: 430, y: 382 }],
+    enemies: [
+      { t: 'walker', x: 350, y: 220 },
+      { t: 'crawler', x: 620, y: 280 }
+    ],
+    lights: [
+      { x: 130, y: 210, r: 88, c: '#ffcf8a' },
+      { x: 650, y: 180, r: 92, c: '#9fe2ff' }
+    ]
+  },
+
+  /* -------------------------------------------- DEPÓSITO */
+  galpao: {
+    name: 'Depósito Municipal',
+    theme: 'lab',
+    w: 800, h: 480,
+    dark: 0.62,
+    rain: false,
+
+    walls: [
+      [0, 0, 800, 18], [0, 0, 18, 480], [782, 0, 18, 480],
+      [0, 462, 360, 18], [440, 462, 360, 18]
+    ],
+
+    props: [
+      { t: 'shelf', x: 74, y: 84, w: 170, h: 42, solid: true },
+      { t: 'crate', x: 280, y: 130, w: 38, h: 38, solid: true,
+        breakable: true, crateId: 'galpao_supplies_1', ammo: 10 },
+      { t: 'crate', x: 554, y: 322, w: 38, h: 38, solid: true,
+        breakable: true, crateId: 'galpao_supplies_2', ammo: 8, loot: 'shell' },
+      { t: 'crate', x: 134, y: 324, w: 38, h: 38, solid: true,
+        breakable: true, crateId: 'galpao_supplies_3', ammo: 8 },
+      { t: 'barrel', x: 700, y: 100, w: 22, h: 22, solid: true },
+      { t: 'body', x: 470, y: 238, w: 20, h: 8 }
+    ],
+
+    doors: [
+      {
+        id: 'galpao_beco', label: 'Beco do Mercado',
+        x: 360, y: 448, w: 80, h: 32, ix: 400, iy: 442,
+        to: 'beco', toDoor: 'beco_galpao',
+        arrive: { x: 560, y: 62 }
+      }
+    ],
+
+    items: [{ t: 'herb', x: 690, y: 400 }],
+    notes: [{ id: 'registro_galpao', x: 472, y: 242 }],
+    enemies: [
+      { t: 'brute', x: 430, y: 260, mutateChance: 0.5 },
+      { t: 'walker', x: 650, y: 360 }
+    ],
+    lights: [
+      { x: 180, y: 180, r: 110, c: '#d8f3ff' },
+      { x: 610, y: 250, r: 120, c: '#ff5a4a' }
     ]
   }
 };

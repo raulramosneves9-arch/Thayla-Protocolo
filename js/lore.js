@@ -120,6 +120,28 @@ window.LORE = {
         'O Dr. Tickmann está na hora 89.',
         'Recomendação: não há. A Diretoria considera o ativo irrecuperável.'
       ]
+    },
+
+    rota: {
+      type: 'MAPA DE EVACUAÇÃO',
+      code: 'papel molhado — Prefeitura',
+      title: 'Rotas bloqueadas',
+      body: [
+        'A rua principal foi isolada quando os infectados começaram a se levantar depois da morte.',
+        'O Beco do Mercado ainda liga a Rua XV à Praça Central. O depósito municipal fica atrás da porta de carga.',
+        'Os funcionários guardaram munição nos caixotes marcados. Se ouvir algo se mexendo depois de cair, não pare de atirar.'
+      ]
+    },
+
+    registro_galpao: {
+      type: 'REGISTRO DE CONTENÇÃO',
+      code: 'Depósito Municipal — turno da noite',
+      title: 'Não eram os mesmos',
+      body: [
+        'O primeiro infectado caiu e ficou imóvel. Quando nos aproximamos, a pele abriu como uma casca.',
+        'O corpo voltou maior, mais rápido e sem qualquer reação à dor. A munição comum ainda o detém, mas não por muito tempo.',
+        'Tranquei os caixotes com as últimas balas no depósito. O pé de cabra da delegacia ainda deve servir.'
+      ]
     }
   },
 
@@ -131,7 +153,9 @@ window.LORE = {
     diario1: { label: 'Diário de campo', doc: 'diario1' },
     diario2: { label: 'Páginas arrancadas', doc: 'diario2' },
     bula: { label: 'Protocolo do Soro R-7', doc: 'bula' },
-    memorando: { label: 'Memorando 88-B', doc: 'memorando' }
+    memorando: { label: 'Memorando 88-B', doc: 'memorando' },
+    rota: { label: 'Mapa de evacuação', doc: 'rota' },
+    registro_galpao: { label: 'Registro do depósito', doc: 'registro_galpao' }
   },
 
   objectives: {
@@ -172,6 +196,14 @@ window.LORE = {
       { who: 'THAYLA', text: 'Laboratório subterrâneo da Umbrella. Onde tudo começou.' },
       { who: 'THAYLA', text: 'Sem energia, a câmara fria e a centrífuga não abrem. Preciso achar o quadro de fusíveis.' }
     ],
+    beco: [
+      { who: 'THAYLA', text: 'Um atalho entre a Rua XV e a praça. A cidade ainda tem caminhos que não aparecem no mapa.' },
+      { who: 'THAYLA', text: 'A porta do depósito está presa. O pé de cabra pode abrir, se eu encontrar um.' }
+    ],
+    galpao: [
+      { who: 'THAYLA', text: 'Caixotes de munição. E marcas de garras por dentro.' },
+      { who: 'THAYLA', text: 'Se esses grandões voltarem depois de cair, eu não vou dar as costas.' }
+    ],
     power: [
       { who: 'THAYLA', text: 'Luz. Agora sim.' },
       { who: 'THAYLA', text: 'Sangue do Raul na câmara fria, núcleo no bolso, reagente na mochila. Três peças.' }
@@ -186,6 +218,12 @@ window.LORE = {
       { who: 'RAUL', text: 'Está pronto? O soro está na sua mochila?' },
       { who: 'THAYLA', text: 'Está.' },
       { who: 'RAUL', text: 'Então me segure, Thayla. Porque agora... agora eu não consigo mais se-se-segurar' }
+    ],
+    raul_transform: [
+      { who: 'RAUL', text: 'Thayla... alguma coisa está crescendo dentro de mim. Eu não consigo impedir!' },
+      { who: 'THAYLA', text: 'Raul, olha para mim. Ainda há alguém aí dentro. Eu vou salvar você.' },
+      { who: 'RAUL', text: 'Não chegue perto! Se eu perder o controle, fuja!' },
+      { who: 'THAYLA', text: 'Não vou abandonar você. Vou trazer você de volta.' }
     ],
     raul_defeat: [
       { who: 'RAUL', text: 'Thayla... eu ainda estou aqui. Eu ainda estou aqui.' },

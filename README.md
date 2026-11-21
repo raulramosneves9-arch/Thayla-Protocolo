@@ -27,10 +27,14 @@ e abra `http://localhost:8123/`.
 | F | golpe de faca / pé de cabra |
 | Espaço | esquiva |
 | E | interagir, ler, pegar |
-| Tab / I / Esc | inventário |
+| Tab / I | inventário |
+| Esc | pausa, informações e opções de som |
 | Q | trocar arma |
 | H | usar erva medicinal |
 | M | ligar/desligar som |
+
+Durante o jogo, **Esc** abre o menu de pausa. Nele é possível ajustar o volume,
+silenciar o áudio, consultar os controles, continuar ou voltar ao título.
 
 Em computadores, o menu traz a opção **TUTORIAL (PC)** e o primeiro
 **NOVO JOGO** exibe um treinamento interativo de nove passos: WASD, mouse,
@@ -55,12 +59,17 @@ O progresso é salvo na máquina de escrever da delegacia (localStorage).
 - `js/engine.js` — canvas, entrada, utilidades
 - `js/audio.js` — trilha e efeitos procedurais (WebAudio)
 - `js/lore.js` — textos, documentos, diálogos e finais
-- `js/rooms.js` — mapas das 7 salas
+- `js/rooms.js` — mapas das 9 salas, incluindo o Beco do Mercado e o Depósito Municipal
 - `js/world.js` — arte procedural de cenários e personagens
 - `js/render.js` — cena, luz, chuva, partículas
 - `js/ui.js` — HUD, tutorial PC, inventário, documentos, teclado, menus
 - `js/game.js` — estado, combate, IA, interações e loop
 - `tools/` — servidor local e teste headless (`node tools/smoke.js`)
+
+Explore as rotas laterais entre a Rua XV, a Praça e o Beco. O Depósito Municipal
+fica atrás de uma porta que exige pé de cabra. Caixotes marcados de suprimentos
+podem ser quebrados com golpes ou tiros; recolha a munição que cair. Alguns
+brutes podem sofrer mutação depois de derrotados — continue lutando.
 
 ## Dica
 

@@ -49,6 +49,7 @@ var player = {
   x: 0, y: 0, hw: 5, hh: 6,
   hp: 100, maxhp: 100,
   aim: 0, face: 1, speed: 84, walkT: 0, moving: false,
+  footstepCd: 0,
   shootCd: 0, knifeCd: 0, dodge: 0, dodgeCd: 0, dodgeX: 0, dodgeY: 0,
   inv: 0, hurt: 0, muzzle: 0, dead: false
 };
@@ -68,11 +69,12 @@ function itemName(t) {
   }[t] || 'Item';
 }
 
-function makeEnemy(type, x, y, uid) {
+function makeEnemy(type, x, y, uid, mutateChance) {
   var S = {
     walker: { hp: 105, speed: 26, dmg: 10, reach: 14, windup: 0.34, hw: 6, hh: 7 },
     crawler: { hp: 70, speed: 46, dmg: 8, reach: 12, windup: 0.26, hw: 7, hh: 4 },
     tick: { hp: 24, speed: 60, dmg: 5, reach: 9, windup: 0.16, hw: 4, hh: 3 },
+    brute: { hp: 320, speed: 22, dmg: 22, reach: 20, windup: 0.58, hw: 11, hh: 11 },
     queen: { hp: 600, speed: 22, dmg: 14, reach: 28, windup: 0.5, hw: 20, hh: 14 },
     raul: { hp: 1200, speed: 54, dmg: 16, reach: 16, windup: 0.35, hw: 6, hh: 7 }
   }[type] || { hp: 100, speed: 24, dmg: 10, reach: 14, windup: 0.34, hw: 6, hh: 7 };
@@ -84,7 +86,10 @@ function makeEnemy(type, x, y, uid) {
     walkT: rand(0, 6), seed: rand(0, 6.28), aim: 0,
     flash: 0, stun: 0, atkCd: rand(0.3, 1.2), atkWind: 0,
     dead: false, deadT: 0, awake: false, touchCd: 0,
+    stepCd: rand(0.2, 0.6), groanCd: rand(2.5, 5),
     dash: 0, dashDir: 0, wind: 0, acidCd: 3.5, spawnCd: 6, kneeling: false,
+    mutateChance: mutateChance === undefined ? (type === 'brute' ? 0.4 : 0) : mutateChance,
+    transformPending: false, transformT: 0, transformed: false, charging: false,
     form: 'human', transforming: false
   };
 }
@@ -97,13 +102,18 @@ function loadRoom(id, pos) {
 
   roomId = id;
   var ws = world[id];
-  if (!ws) ws = world[id] = { taken: {}, killed: {}, blood: [], coreX: 0, coreY: 0 };
+  if (!ws) ws = world[id] = { taken: {}, killed: {}, broken: {}, blood: [], coreX: 0, coreY: 0 };
+  if (!ws.taken) ws.taken = {};
+  if (!ws.killed) ws.killed = {};
+  if (!ws.broken) ws.broken = {};
+  if (!ws.mutated) ws.mutated = {};
+  if (!ws.blood) ws.blood = [];
 
   room = {
     id: id, def: def, w: def.w, h: def.h, theme: def.theme,
     dark: def.dark === undefined ? 0.6 : def.dark,
     rain: !!def.rain,
-    walls: def.walls, solids: [], props: def.props || [],
+    walls: def.walls, solids: [], props: def.props || [], breakables: [],
     doors: [], items: [], notes: [], enemies: [], interacts: [],
     lights: def.lights || [], blood: ws.blood, base: null
   };
@@ -115,7 +125,18 @@ function loadRoom(id, pos) {
   }
   for (i = 0; i < room.props.length; i++) {
     var pr = room.props[i];
-    if (pr.solid) room.solids.push({ x: pr.x, y: pr.y, w: pr.w, h: pr.h });
+    var broken = pr.breakable && ws.broken[pr.crateId];
+    if (pr.breakable) {
+      var br = {};
+      for (k in pr) br[k] = pr[k];
+      br.hp = pr.hp || 4;
+      br.broken = !!broken;
+      room.breakables.push(br);
+    }
+    if (pr.solid && !broken) {
+      room.solids.push({ x: pr.x, y: pr.y, w: pr.w, h: pr.h,
+        breakableId: pr.breakable ? pr.crateId : null });
+    }
   }
 
   for (i = 0; i < (def.doors || []).length; i++) room.doors.push(def.doors[i]);
@@ -127,6 +148,18 @@ function loadRoom(id, pos) {
     it.uid = 'i' + i;
     it.bob = rand(0, TAU);
     room.items.push(it);
+  }
+  for (i = 0; i < room.breakables.length; i++) {
+    var storedCrate = room.breakables[i];
+    var dropId = 'drop_' + storedCrate.crateId;
+    if (storedCrate.broken && !ws.taken[dropId]) {
+      room.items.push({
+        t: storedCrate.loot || 'ammo9',
+        x: storedCrate.x + storedCrate.w / 2,
+        y: storedCrate.y + storedCrate.h / 2,
+        n: storedCrate.ammo || 8, uid: dropId, bob: 0
+      });
+    }
   }
 
   for (i = 0; i < (def.notes || []).length; i++) {
@@ -141,7 +174,16 @@ function loadRoom(id, pos) {
 
   for (i = 0; i < (def.enemies || []).length; i++) {
     if (ws.killed['e' + i]) continue;
-    room.enemies.push(makeEnemy(def.enemies[i].t, def.enemies[i].x, def.enemies[i].y, 'e' + i));
+    var enemy = makeEnemy(def.enemies[i].t, def.enemies[i].x, def.enemies[i].y,
+      'e' + i, def.enemies[i].mutateChance);
+    var mutation = ws.mutated[enemy.uid];
+    if (mutation) {
+      enemy.x = mutation.x;
+      enemy.y = mutation.y;
+      transformBrute(enemy, true);
+      enemy.hp = mutation.hp || enemy.maxhp;
+    }
+    room.enemies.push(enemy);
   }
 
   if (id === 'esgoto' && flags.queen_dead && !flags.core_taken) {
@@ -164,6 +206,7 @@ function loadRoom(id, pos) {
   player.x = start.x;
   player.y = start.y;
   player.dodge = 0;
+  player.footstepCd = 0;
   player.walkT = 0;
   lastEntry = { x: start.x, y: start.y };
 
@@ -202,6 +245,12 @@ function onEnterRoom(id) {
   } else if (id === 'laboratorio' && !flags.seen_lab) {
     flags.seen_lab = true;
     dialogueStart(LORE.dialogue.lab);
+  } else if (id === 'beco' && !flags.seen_beco) {
+    flags.seen_beco = true;
+    dialogueStart(LORE.dialogue.beco);
+  } else if (id === 'galpao' && !flags.seen_galpao) {
+    flags.seen_galpao = true;
+    dialogueStart(LORE.dialogue.galpao);
   } else if (id === 'terraco' && !flags.raul_intro) {
     flags.raul_intro = true;
     dialogueStart(LORE.dialogue.raul, function () {
@@ -314,6 +363,40 @@ function updateParticles(dt) {
   }
 }
 
+function damageBreakable(crate, damage) {
+  if (!crate || crate.broken) return;
+  crate.hp -= damage;
+  Sfx.crateHit();
+  spark(crate.x + crate.w / 2, crate.y + crate.h / 2);
+  if (crate.hp > 0) return;
+
+  crate.broken = true;
+  var ws = world[roomId];
+  if (ws) ws.broken[crate.crateId] = true;
+  for (var i = room.solids.length - 1; i >= 0; i--) {
+    if (room.solids[i].breakableId === crate.crateId) room.solids.splice(i, 1);
+  }
+
+  var dropId = 'drop_' + crate.crateId;
+  if (!ws || !ws.taken[dropId]) {
+    room.items.push({
+      t: crate.loot || 'ammo9',
+      x: crate.x + crate.w / 2, y: crate.y + crate.h / 2,
+      n: crate.ammo || 8, uid: dropId, bob: 0
+    });
+  }
+  for (var p = 0; p < 10; p++) {
+    parts.push({
+      x: crate.x + crate.w / 2, y: crate.y + crate.h / 2,
+      vx: rand(-70, 70), vy: rand(-80, 20),
+      life: rand(0.18, 0.42), max: 0.42, r: rand(1, 2.4),
+      c: pick(['#765638', '#9a7448', '#b08a55']), grav: 120, shape: 'dot'
+    });
+  }
+  Sfx.crateBreak();
+  showToast('CAIXOTE QUEBRADO · SUPRIMENTOS');
+}
+
 /* ---------------- combate ---------------- */
 
 function damagePlayer(n, sx, sy) {
@@ -325,6 +408,7 @@ function damagePlayer(n, sx, sy) {
   player.hurt = 0.4;
   vignette = Math.min(1, vignette + 0.8);
   shake = Math.max(shake, 3.5);
+  Sfx.hit();
   Sfx.hurt();
   bloodBurst(player.x, player.y, 4);
 
@@ -362,8 +446,43 @@ function hurtEnemy(e, dmg, vx, vy) {
   if (e.hp <= 0) killEnemy(e);
 }
 
+function maybeTransformRaul(e) {
+  flags.raul_transformed = true;
+  flags.raul_fight = false;
+  e.form = 'monster';
+  e.maxhp = 1600;
+  e.hp = 800;
+  e.hw = 12;
+  e.hh = 12;
+  e.speed = 66;
+  e.dmg = 24;
+  e.reach = 23;
+  e.flash = 0.5;
+  e.atkCd = 0.8;
+  e.acidCd = 2.2;
+  Sfx.mutate();
+  bloodBurst(e.x, e.y, 18, '#784078');
+  addBlood(e.x, e.y, 16);
+  shake = Math.max(shake, 9);
+  dialogueStart(LORE.dialogue.raul_transform, function () {
+    flags.raul_fight = true;
+  });
+}
+
 function killEnemy(e) {
   if (e.type === 'raul') { defeatRaul(e); return; }
+
+  if (e.type === 'brute' && !e.transformed && Math.random() < e.mutateChance) {
+    e.dead = true;
+    e.transformPending = true;
+    e.transformT = 0.85;
+    e.deadT = 0;
+    Sfx.splat();
+    addBlood(e.x, e.y, 16);
+    shake = Math.max(shake, 5);
+    showToast('A CARCAÇA ESTÁ SE MOVENDO...');
+    return;
+  }
 
   e.dead = true;
   e.deadT = 0;
@@ -373,6 +492,7 @@ function killEnemy(e) {
   shake = Math.max(shake, e.type === 'queen' ? 9 : 2.5);
 
   if (e.uid && e.uid.charAt(0) === 'e') world[roomId].killed[e.uid] = true;
+  if (e.uid && world[roomId].mutated) delete world[roomId].mutated[e.uid];
 
   if (e.type === 'queen') {
     flags.queen_dead = true;
@@ -380,6 +500,30 @@ function killEnemy(e) {
     room.items.push({ t: 'core', x: e.x, y: e.y, take: true, uid: 'core_drop', bob: 0 });
     setObjective('Leve o núcleo ao laboratório subterrâneo.');
     dialogueStart([{ who: 'THAYLA', text: 'O núcleo está na minha mão. Pulsando. Ainda vivo.' }]);
+  }
+}
+
+function transformBrute(e, silent) {
+  e.dead = false;
+  e.transformPending = false;
+  e.transformed = true;
+  e.form = 'abomination';
+  e.hp = 260;
+  e.maxhp = 260;
+  e.speed = 42;
+  e.dmg = 32;
+  e.reach = 27;
+  e.hw = 14;
+  e.hh = 14;
+  e.atkCd = 0.7;
+  e.stun = silent ? 0.25 : 0.8;
+  e.awake = true;
+  if (!silent) {
+    world[roomId].mutated[e.uid] = { x: e.x, y: e.y, hp: e.hp };
+    Sfx.mutate();
+    bloodBurst(e.x, e.y, 20, '#784078');
+    shake = Math.max(shake, 8);
+    showToast('MUTANTE: CONTINUE ATIRANDO');
   }
 }
 
@@ -454,6 +598,19 @@ function melee() {
     }
   }
 
+  for (var c = 0; c < room.breakables.length; c++) {
+    var crate = room.breakables[c];
+    if (crate.broken) continue;
+    var cx = crate.x + crate.w / 2, cy = crate.y + crate.h / 2;
+    var crateDist = dist(player.x, player.y, cx, cy);
+    if (crateDist < Math.max(crate.w, crate.h) / 2 + 20) {
+      var crateAngle = Math.atan2(cy - player.y, cx - player.x);
+      if (Math.abs(angDiff(player.aim, crateAngle)) < 0.95) {
+        damageBreakable(crate, flags.crowbar ? 2 : 1);
+      }
+    }
+  }
+
   for (var s = 0; s < 5; s++) {
     var aa = player.aim + rand(-0.55, 0.55);
     parts.push({
@@ -485,15 +642,45 @@ function updateBasicEnemy(e, dt) {
   var d = dist(e.x, e.y, player.x, player.y);
 
   if (!e.awake) {
-    if (d < 310 || e.type === 'tick') e.awake = true;
-    else return;
+    if (d < 310 || e.type === 'tick') {
+      e.awake = true;
+      if (e.type === 'walker' || e.type === 'crawler') {
+        Sfx.zombieGroan();
+        e.groanCd = rand(5, 9);
+      }
+    } else return;
   }
   if (e.stun > 0) return;
+
+  if (e.type === 'brute' && e.dash > 0) {
+    e.dash = Math.max(0, e.dash - dt);
+    moveWithCollision(e, Math.cos(e.dashDir) * e.speed * 4 * dt,
+      Math.sin(e.dashDir) * e.speed * 4 * dt);
+    if (dist(e.x, e.y, player.x, player.y) < e.reach + 12 && e.touchCd <= 0) {
+      damagePlayer(e.dmg, e.x, e.y);
+      e.touchCd = 1;
+    }
+    return;
+  }
+
+  if (e.type === 'walker' || e.type === 'crawler') {
+    e.stepCd = Math.max(0, e.stepCd - dt);
+    e.groanCd -= dt;
+    if (d < 260 && e.groanCd <= 0) {
+      Sfx.zombieGroan();
+      e.groanCd = rand(5, 9);
+    }
+  }
 
   if (e.atkWind > 0) {
     e.atkWind -= dt;
     if (e.atkWind <= 0) {
-      if (dist(e.x, e.y, player.x, player.y) < e.reach + 9) {
+      if (e.type === 'brute' && e.charging) {
+        e.dash = 0.32;
+        e.dashDir = e.aim;
+        e.charging = false;
+        Sfx.roar();
+      } else if (dist(e.x, e.y, player.x, player.y) < e.reach + 9) {
         damagePlayer(e.dmg, e.x, e.y);
       }
       e.atkCd = 1.05;
@@ -504,13 +691,28 @@ function updateBasicEnemy(e, dt) {
   if (d < e.reach + 2) {
     if (e.atkCd <= 0) {
       e.atkWind = e.windup;
-      if (e.type !== 'tick') Sfx.growl();
+      if (e.type === 'walker' || e.type === 'crawler') Sfx.zombieAttack();
+      else if (e.type !== 'tick') Sfx.growl();
     }
     return;
   }
 
+  if (e.type === 'brute' && d < 165 && e.atkCd <= 0) {
+    e.atkWind = 0.72;
+    e.atkCd = 2.8;
+    e.charging = true;
+    Sfx.growl();
+    return;
+  }
+
   var ang = Math.atan2(player.y - e.y, player.x - e.x) + Math.sin(e.walkT * 2 + e.seed) * 0.22;
+  var oldX = e.x, oldY = e.y;
   moveWithCollision(e, Math.cos(ang) * e.speed * dt, Math.sin(ang) * e.speed * dt);
+  if (e.stepCd <= 0 && d < 240 &&
+      (e.type === 'walker' || e.type === 'crawler') && dist(e.x, e.y, oldX, oldY) > 0.1) {
+    Sfx.zombieStep();
+    e.stepCd = e.type === 'crawler' ? rand(0.38, 0.55) : rand(0.62, 0.88);
+  }
 }
 
 function spawnTicks(e) {
@@ -624,7 +826,14 @@ function updateRaul(e, dt) {
 function updateEnemies(dt) {
   for (var i = 0; i < room.enemies.length; i++) {
     var e = room.enemies[i];
-    if (e.dead) { e.deadT += dt; continue; }
+    if (e.dead) {
+      e.deadT += dt;
+      if (e.transformPending) {
+        e.transformT -= dt;
+        if (e.transformT <= 0) transformBrute(e);
+      }
+      continue;
+    }
     e.flash = Math.max(0, e.flash - dt);
     e.stun = Math.max(0, e.stun - dt);
     e.touchCd = Math.max(0, e.touchCd - dt);
@@ -648,6 +857,15 @@ function updateBullets(dt) {
       b.x += b.vx * dt * 0.5;
       b.y += b.vy * dt * 0.5;
 
+      for (var c = 0; c < room.breakables.length; c++) {
+        var crate = room.breakables[c];
+        if (!crate.broken && boxHit({ x: b.x, y: b.y, hw: 1.5, hh: 1.5 }, crate)) {
+          damageBreakable(crate, 1);
+          dead = true;
+          break;
+        }
+      }
+      if (dead) break;
       if (pointInSolid(b.x, b.y)) { spark(b.x, b.y); dead = true; break; }
 
       for (var j = 0; j < room.enemies.length; j++) {
@@ -728,6 +946,15 @@ function findNearest() {
       best = { kind: 'int', obj: ic, label: ic.label };
     }
   }
+  for (i = 0; i < room.breakables.length; i++) {
+    var crate = room.breakables[i];
+    if (crate.broken) continue;
+    dd = dist(player.x, player.y, crate.x + crate.w / 2, crate.y + crate.h / 2);
+    if (dd < 38 && dd < bd) {
+      bd = dd;
+      best = { kind: 'crate', obj: crate, label: 'Caixote de suprimentos — F/tiro' };
+    }
+  }
   return best;
 }
 
@@ -739,6 +966,7 @@ function doInteract() {
   else if (k === 'note') openDoc(o.id, 'play');
   else if (k === 'item') takeItem(o);
   else if (k === 'int') useInteract(o);
+  else if (k === 'crate') showToast('Quebre com F, pé de cabra ou tiros.');
 }
 
 function useDoor(d) {
@@ -761,6 +989,7 @@ function useDoor(d) {
 
 function transitionTo(id, pos) {
   if (trans) return;
+  persistMutatedEnemies();
   trans = {
     t: 0, phase: 'out',
     fn: function () { loadRoom(id, pos); }
@@ -901,15 +1130,27 @@ function useHerb() {
 function saveGame() {
   if (!room) return;
   try {
+    persistMutatedEnemies();
     var data = {
       v: 1, roomId: roomId, x: player.x, y: player.y, hp: player.hp,
-      flags: flags, inv: inv, docs: docs, objective: objective
+      flags: flags, inv: inv, docs: docs, objective: objective, world: world
     };
     localStorage.setItem('thayla_save', JSON.stringify(data));
     saveExists = true;
     showToast('PROGRESSO SALVO');
   } catch (e) {
     showToast('Não foi possível salvar.');
+  }
+}
+
+function persistMutatedEnemies() {
+  if (!room || !world[roomId]) return;
+  var mutated = world[roomId].mutated;
+  for (var i = 0; i < room.enemies.length; i++) {
+    var enemy = room.enemies[i];
+    if (enemy.transformed && !enemy.dead) {
+      mutated[enemy.uid] = { x: enemy.x, y: enemy.y, hp: enemy.hp };
+    }
   }
 }
 
@@ -927,11 +1168,12 @@ function loadGame() {
     flags = data.flags || {};
     inv = data.inv || { ammo9: 12, shell: 0, herb: 0, weapon: 'gun', shotgun: false };
     docs = data.docs || {};
+    pauseUI = null;
     player.hp = data.hp || 100;
     objective = data.objective || LORE.objectives.start;
     player.dead = false;
 
-    world = {};
+    world = data.world || {};
     baseCache = {};
     state = 'play';
     loadRoom(data.roomId, { x: data.x, y: data.y });
@@ -958,6 +1200,7 @@ function newGame() {
   flags = {};
   world = {};
   docs = {};
+  pauseUI = null;
   baseCache = {};
   inv = { ammo9: 12, shell: 0, herb: 0, weapon: 'gun', shotgun: false };
   player.hp = 100;
@@ -987,6 +1230,7 @@ function retry() {
 function backToTitle() {
   state = 'title';
   titleMenu = 0;
+  pauseUI = null;
   ending = null;
   dlg = null;
   doc = null;
@@ -1017,6 +1261,7 @@ function updatePlay(dt) {
   p.shootCd = Math.max(0, p.shootCd - dt);
   p.knifeCd = Math.max(0, p.knifeCd - dt);
   p.dodgeCd = Math.max(0, p.dodgeCd - dt);
+  p.footstepCd = Math.max(0, p.footstepCd - dt);
   p.inv = Math.max(0, p.inv - dt);
   p.hurt = Math.max(0, p.hurt - dt);
   p.muzzle = Math.max(0, p.muzzle - dt);
@@ -1050,6 +1295,7 @@ function updatePlay(dt) {
     }
   }
 
+  var oldX = p.x, oldY = p.y;
   if (p.dodge > 0) {
     p.dodge -= dt;
     p.moving = true;
@@ -1061,6 +1307,11 @@ function updatePlay(dt) {
     moveWithCollision(p, mx * p.speed * dt, my * p.speed * dt);
   } else {
     p.moving = false;
+  }
+
+  if (p.moving && p.footstepCd <= 0 && dist(p.x, p.y, oldX, oldY) > 0.1) {
+    Sfx.footstep();
+    p.footstepCd = p.dodge > 0 ? 0.22 : rand(0.3, 0.4);
   }
 
   if (Input.mouse.down) shoot();
@@ -1147,7 +1398,11 @@ function update(dt) {
   switch (state) {
     case 'title': updateTitle(dt); break;
     case 'tutorial': updateTutorial(dt); break;
-    case 'play': if (!trans) updatePlay(dt); break;
+    case 'play':
+      if (Input.hit('Escape')) openPauseMenu();
+      else if (!trans) updatePlay(dt);
+      break;
+    case 'pause': updatePause(dt); break;
     case 'dialogue': updateDialogue(dt); break;
     case 'doc': updateDoc(dt); break;
     case 'inv': updateInv(dt); break;

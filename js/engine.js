@@ -189,7 +189,7 @@ var Input = {
       if (code === 'Tab' || code === 'Space' ||
           code === 'ArrowUp' || code === 'ArrowDown' ||
           code === 'ArrowLeft' || code === 'ArrowRight' ||
-          code === 'KeyE' || code === 'Quote') {
+          code === 'KeyE' || code === 'Escape' || code === 'Quote') {
         e.preventDefault();
       }
     });

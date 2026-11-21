@@ -6,10 +6,23 @@ var Sfx = (function () {
   var ac = null, master = null, rainGain = null, rainFilter = null;
   var droneGain = null, ready = false, muted = false;
   var noiseBuf = null;
+  var masterLevel = 0.75;
+
+  function resumeAudio() {
+    if (!ac || ac.state !== 'suspended') return;
+    try {
+      var resuming = ac.resume();
+      if (resuming && typeof resuming.catch === 'function') {
+        resuming.catch(function (error) { console.warn('Não foi possível iniciar o áudio:', error); });
+      }
+    } catch (error) {
+      console.warn('Não foi possível iniciar o áudio:', error);
+    }
+  }
 
   function init() {
     if (ready) {
-      if (ac && ac.state === 'suspended') { try { ac.resume(); } catch (e) {} }
+      resumeAudio();
       return;
     }
     var AC = window.AudioContext || window.webkitAudioContext;
@@ -17,7 +30,7 @@ var Sfx = (function () {
     try { ac = new AC(); } catch (e) { ac = null; return; }
 
     master = ac.createGain();
-    master.gain.value = 0.5;
+    master.gain.value = masterLevel;
     master.connect(ac.destination);
 
     var len = Math.floor(ac.sampleRate * 2);
@@ -56,6 +69,7 @@ var Sfx = (function () {
     o1.start(); o2.start(); o3.start();
 
     ready = true;
+    resumeAudio();
   }
 
   function now() { return ac ? ac.currentTime : 0; }
@@ -84,16 +98,58 @@ var Sfx = (function () {
     f.frequency.value = freq;
     f.Q.value = q || 1;
     var g = ac.createGain();
-    g.gain.setValueAtTime(vol, now());
+    g.gain.setValueAtTime(0.0001, now());
+    g.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol), now() + 0.004);
     g.gain.exponentialRampToValueAtTime(0.0001, now() + dur);
     s.connect(f); f.connect(g); g.connect(master);
     s.start(); s.stop(now() + dur + 0.02);
   }
 
+  function voice(freq, dur, vol, slideTo) {
+    if (!ready || muted) return;
+    var o = ac.createOscillator();
+    var env = ac.createGain();
+    var formants = [
+      { freq: 620, gain: 0.75 },
+      { freq: 1180, gain: 0.45 },
+      { freq: 2350, gain: 0.2 }
+    ];
+    o.type = 'sawtooth';
+    o.frequency.setValueAtTime(freq, now());
+    if (slideTo) o.frequency.exponentialRampToValueAtTime(Math.max(30, slideTo), now() + dur);
+    env.gain.setValueAtTime(0.0001, now());
+    env.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol), now() + 0.025);
+    env.gain.exponentialRampToValueAtTime(0.0001, now() + dur);
+    for (var i = 0; i < formants.length; i++) {
+      var filter = ac.createBiquadFilter();
+      var branch = ac.createGain();
+      filter.type = 'bandpass';
+      filter.frequency.value = formants[i].freq;
+      filter.Q.value = 2.2;
+      branch.gain.value = formants[i].gain;
+      o.connect(filter); filter.connect(branch); branch.connect(env);
+    }
+    env.connect(master);
+    o.start(); o.stop(now() + dur + 0.02);
+  }
+
+  function pain() {
+    noise(0.32, 800, 1, 0.2, 'bandpass');
+    voice(rand(185, 220), 0.42, 0.2, rand(78, 96));
+    voice(rand(285, 340), 0.24, 0.07, rand(145, 180));
+    tone(rand(82, 105), 0.38, 'triangle', 0.15, rand(42, 58));
+  }
+
   return {
     init: init,
-    setMuted: function (m) { muted = m; if (master) master.gain.value = m ? 0 : 0.5; },
+    setMuted: function (m) { muted = m; if (master) master.gain.value = m ? 0 : masterLevel; },
     isMuted: function () { return muted; },
+    setVolume: function (volume) {
+      masterLevel = Math.max(0, Math.min(1, volume));
+      if (master && !muted) master.gain.value = masterLevel;
+      return masterLevel;
+    },
+    getVolume: function () { return masterLevel; },
     toggleMute: function () { this.setMuted(!muted); return muted; },
 
     setRain: function (amount) {
@@ -102,22 +158,55 @@ var Sfx = (function () {
     },
 
     shoot: function () {
-      noise(0.045, 5200, 1.2, 0.4, 'highpass');
-      noise(0.12, 1700, 0.7, 0.34, 'bandpass');
-      tone(180, 0.1, 'square', 0.2, 52);
-      tone(74, 0.15, 'sine', 0.16, 38);
+      noise(0.035, 6200, 1.2, 0.42, 'highpass');
+      noise(0.16, 1450, 0.7, 0.32, 'bandpass');
+      noise(0.23, 420, 0.8, 0.13, 'lowpass');
+      tone(rand(155, 190), 0.12, 'square', 0.18, 48);
+      tone(68, 0.19, 'sine', 0.18, 34);
+      setTimeout(function () { noise(0.035, 2600, 1, 0.055, 'highpass'); }, 75);
     },
     shotgun: function () {
-      noise(0.07, 4200, 1.1, 0.42, 'highpass');
-      noise(0.32, 950, 0.55, 0.55, 'lowpass');
-      tone(88, 0.28, 'sawtooth', 0.26, 30);
-      tone(46, 0.4, 'sine', 0.22, 26);
+      noise(0.06, 4700, 1.1, 0.5, 'highpass');
+      noise(0.38, 820, 0.55, 0.53, 'lowpass');
+      noise(0.24, 240, 0.7, 0.2, 'lowpass');
+      tone(92, 0.32, 'sawtooth', 0.26, 28);
+      tone(43, 0.46, 'sine', 0.24, 24);
     },
     dry: function () { noise(0.03, 3000, 1, 0.12, 'highpass'); },
     knife: function () { noise(0.11, 4200, 1.2, 0.16, 'highpass'); },
     hit: function () {
-      noise(0.05, 1000, 1, 0.24, 'bandpass');
-      tone(160, 0.05, 'square', 0.05, 90);
+      noise(0.07, 1100, 0.9, 0.32, 'bandpass');
+      tone(160, 0.07, 'square', 0.09, 72);
+    },
+    footstep: function () {
+      noise(0.05, 850, 0.8, 0.12, 'lowpass');
+      noise(0.03, 2300, 1.1, 0.075, 'highpass');
+      tone(rand(62, 82), 0.07, 'sine', 0.085, 45);
+    },
+    zombieStep: function () {
+      noise(0.11, 460, 0.8, 0.19, 'lowpass');
+      noise(0.055, 1250, 1.1, 0.1, 'bandpass');
+      tone(rand(52, 68), 0.12, 'triangle', 0.12, 34);
+    },
+    zombieGroan: function () {
+      var dur = rand(0.45, 0.8);
+      noise(dur, rand(380, 720), 1, 0.2, 'bandpass');
+      tone(rand(68, 92), dur, 'sawtooth', 0.13, rand(40, 58));
+      voice(rand(72, 94), dur, 0.15, rand(46, 60));
+    },
+    zombieAttack: function () {
+      noise(0.24, 1450, 1.2, 0.2, 'bandpass');
+      tone(rand(110, 150), 0.3, 'sawtooth', 0.16, rand(48, 68));
+      voice(rand(125, 165), 0.3, 0.13, rand(58, 76));
+    },
+    crateHit: function () {
+      noise(0.07, rand(700, 1100), 0.8, 0.12, 'bandpass');
+      tone(rand(95, 125), 0.08, 'triangle', 0.1, 45);
+    },
+    crateBreak: function () {
+      noise(0.2, 480, 0.7, 0.2, 'lowpass');
+      noise(0.11, 2100, 0.9, 0.13, 'highpass');
+      tone(120, 0.16, 'sawtooth', 0.12, 38);
     },
     enemyHurt: function () {
       noise(0.07, 750, 0.9, 0.26);
@@ -125,16 +214,21 @@ var Sfx = (function () {
     },
     splat: function () { noise(0.16, 420, 0.7, 0.26); tone(90, 0.14, 'sine', 0.1, 40); },
     hurt: function () {
-      tone(260, 0.18, 'sawtooth', 0.2, 95);
-      tone(120, 0.28, 'triangle', 0.14, 60);
-      noise(0.15, 850, 1, 0.22, 'bandpass');
+      tone(260, 0.18, 'sawtooth', 0.28, 95);
+      tone(120, 0.28, 'triangle', 0.2, 60);
+      pain();
     },
     mutate: function () {
-      noise(0.9, 240, 0.7, 0.28);
-      tone(54, 1.2, 'sawtooth', 0.22, 26);
-      tone(81, 0.9, 'square', 0.08, 40);
-      setTimeout(function () { noise(0.12, 1200, 1.2, 0.14, 'bandpass'); }, 220);
-      setTimeout(function () { noise(0.16, 600, 1.2, 0.16, 'bandpass'); }, 520);
+      noise(1.05, 260, 0.8, 0.28);
+      tone(54, 1.25, 'sawtooth', 0.22, 25);
+      tone(81, 0.95, 'square', 0.08, 36);
+      setTimeout(function () { noise(0.12, 1500, 1.2, 0.15, 'bandpass'); }, 180);
+      setTimeout(function () {
+        noise(0.18, 520, 1.2, 0.18, 'bandpass');
+        tone(155, 0.32, 'sawtooth', 0.1, 52);
+      }, 430);
+      voice(105, 0.95, 0.13, 38);
+      setTimeout(function () { noise(0.2, 820, 0.9, 0.13, 'lowpass'); }, 700);
     },
     revert: function () {
       tone(90, 0.8, 'sine', 0.12, 240);
