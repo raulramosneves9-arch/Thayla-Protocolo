@@ -31,10 +31,20 @@ e abra `http://localhost:8123/`.
 | Esc | pausa, informações e opções de som |
 | Q | trocar arma |
 | H | usar erva medicinal |
-| M | ligar/desligar som |
+| R | montar / desmontar o gato mutante |
+| M | mapa de setores |
 
 Durante o jogo, **Esc** abre o menu de pausa. Nele é possível ajustar o volume,
-silenciar o áudio, consultar os controles, continuar ou voltar ao título.
+silenciar o áudio, consultar os controles, continuar ou voltar ao título. O
+mapa (**M**) divide a cidade em **Superfície**, **Subsolo** e ala **Umbrella**,
+mostra quantos setores já foram mapeados e destaca rotas trancadas. Passe o
+mouse sobre um setor para ver o nome e o status; setores ainda não visitados
+aparecem como **?**.
+
+Ao escolher **NOVO JOGO**, uma abertura cinematográfica apresenta a lore da
+cidade com cenas animadas e legendas, sem narração falada. **Enter** avança
+uma cena e **Esc** pula a abertura. O controle de Thayla só é liberado depois
+do fim da introdução.
 
 Em computadores, o menu traz a opção **TUTORIAL (PC)** e o primeiro
 **NOVO JOGO** exibe um treinamento interativo de nove passos: WASD, mouse,
@@ -53,23 +63,40 @@ imagem.
 
 O progresso é salvo na máquina de escrever da delegacia (localStorage).
 
+No **Beco do Mercado**, um gato mutante chamado **Carvão** pode ser acalmado e
+usado como montaria. Depois de obtê-lo, **R** monta ou desmonta. Montado,
+Thayla se move mais rápido, e **Espaço** executa um salto que atropela e fere
+inimigos no caminho. O estado da montaria é salvo junto com o progresso.
+
 ## Estrutura
 
 - `index.html`, `css/style.css`
 - `js/engine.js` — canvas, entrada, utilidades
 - `js/audio.js` — trilha e efeitos procedurais (WebAudio)
-- `js/lore.js` — textos, documentos, diálogos e finais
-- `js/rooms.js` — mapas das 9 salas, incluindo o Beco do Mercado e o Depósito Municipal
+- `js/lore.js` — abertura, textos, documentos, diálogos e finais
+- `js/rooms.js` — mapas das 13 salas, incluindo o Hospital, o Túnel M-4, o Beco
+  do Mercado, o Depósito Municipal, o Arquivo Morto e a Estação de Tratamento
 - `js/world.js` — arte procedural de cenários e personagens
 - `js/render.js` — cena, luz, chuva, partículas
-- `js/ui.js` — HUD, tutorial PC, inventário, documentos, teclado, menus
+- `js/ui.js` — HUD, mapa, tutorial PC, inventário, documentos, teclado, menus
 - `js/game.js` — estado, combate, IA, interações e loop
 - `tools/` — servidor local e teste headless (`node tools/smoke.js`)
 
-Explore as rotas laterais entre a Rua XV, a Praça e o Beco. O Depósito Municipal
-fica atrás de uma porta que exige pé de cabra. Caixotes marcados de suprimentos
-podem ser quebrados com golpes ou tiros; recolha a munição que cair. Alguns
-brutes podem sofrer mutação depois de derrotados — continue lutando.
+## Rotas
+
+- **Rota principal:** Rua XV → Delegacia → Praça → Beco → Esgoto → Estação de
+  Tratamento → Laboratório → Terraço.
+- **Atalho subterrâneo:** Hospital → Túnel M-4 → Estação. O túnel exige o rádio
+  encontrado no hospital.
+- **Ramos opcionais:** Arquivo Morto (delegacia), Farmácia (chave na praça) e
+  Depósito Municipal (pé de cabra no beco).
+- **Travas:** a farmácia exige a chave; o bueiro e o depósito exigem pé de
+  cabra; a comporta do laboratório exige a bomba de purga ligada e o Cartão
+  R.P.D.; o elevador do terraço exige energia e o cartão.
+
+Caixotes marcados de suprimentos podem ser quebrados com golpes ou tiros;
+recolha a munição que cair. Alguns brutes podem sofrer mutação depois de
+derrotados — continue lutando.
 
 ## Dica
 

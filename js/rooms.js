@@ -85,8 +85,9 @@ window.ROOMS = {
     rain: false,
 
     walls: [
-      [0, 0, 960, 18], [0, 522, 960, 18],
-      [0, 0, 18, 540], [942, 0, 18, 540]
+      [0, 0, 250, 18], [330, 0, 630, 18],
+      [0, 522, 440, 18], [520, 522, 440, 18],
+      [0, 0, 18, 540], [942, 0, 18, 220], [942, 310, 18, 230]
     ],
 
     props: [
@@ -111,6 +112,18 @@ window.ROOMS = {
         x: 440, y: 508, w: 80, h: 32, ix: 480, iy: 500,
         to: 'rua', toDoor: 'rua_delegacia',
         arrive: { x: 480, y: 468 }
+      },
+      {
+        id: 'delegacia_hospital', label: 'Hospital Municipal',
+        x: 932, y: 220, w: 28, h: 90, ix: 925, iy: 265,
+        to: 'hospital', toDoor: 'hospital_delegacia',
+        arrive: { x: 66, y: 265 }
+      },
+      {
+        id: 'delegacia_arquivo', label: 'Arquivo morto',
+        x: 250, y: 18, w: 80, h: 30, ix: 290, iy: 56,
+        to: 'arquivo', toDoor: 'arquivo_delegacia',
+        arrive: { x: 400, y: 430 }
       }
     ],
 
@@ -143,6 +156,187 @@ window.ROOMS = {
     ]
   },
 
+  /* --------------------------------------- HOSPITAL MUNICIPAL */
+  hospital: {
+    name: 'Hospital Municipal de Guarannapuava',
+    theme: 'lab',
+    w: 900, h: 520,
+    dark: 0.64,
+    rain: false,
+
+    walls: [
+      [0, 0, 900, 18], [0, 502, 900, 18],
+      [0, 0, 18, 210], [0, 300, 18, 220],
+      [882, 0, 18, 240], [882, 330, 18, 190]
+    ],
+
+    props: [
+      { t: 'counter', x: 120, y: 120, w: 220, h: 44, solid: true },
+      { t: 'cabinet', x: 720, y: 70, w: 58, h: 70, solid: true },
+      { t: 'cold', x: 680, y: 220, w: 100, h: 70, solid: true },
+      { t: 'bed', x: 220, y: 300, w: 96, h: 36, solid: true },
+      { t: 'bed', x: 360, y: 300, w: 96, h: 36, solid: true },
+      { t: 'bed', x: 220, y: 390, w: 96, h: 36, solid: true },
+      { t: 'crate', x: 540, y: 390, w: 34, h: 34, solid: true,
+        breakable: true, crateId: 'hospital_supplies', ammo: 10, loot: 'shell' },
+      { t: 'body', x: 470, y: 220, w: 20, h: 8 }
+    ],
+
+    doors: [
+      {
+        id: 'hospital_delegacia', label: 'Delegacia',
+        x: 0, y: 210, w: 28, h: 90, ix: 40, iy: 255,
+        to: 'delegacia', toDoor: 'delegacia_hospital',
+        arrive: { x: 902, y: 265 }
+      },
+      {
+        id: 'hospital_tunnel', label: 'Tunel M-4',
+        x: 872, y: 240, w: 28, h: 90, ix: 858, iy: 285,
+        to: 'tunel', toDoor: 'tunel_hospital',
+        lock: 'hospital_radio',
+        lockMsg: 'O portao do tunel só abre depois da central de emergência.',
+        arrive: { x: 78, y: 290 }
+      }
+    ],
+
+    items: [
+      { t: 'herb', x: 100, y: 430 },
+      { t: 'ammo9', x: 760, y: 390, n: 12 },
+      { t: 'shell', x: 800, y: 180, n: 4 }
+    ],
+    notes: [{ id: 'hospital_radio', x: 470, y: 224 }],
+    enemies: [
+      { t: 'walker', x: 300, y: 220 },
+      { t: 'crawler', x: 620, y: 440 },
+      { t: 'walker', x: 780, y: 330 },
+      { t: 'spitter', x: 560, y: 140 }
+    ],
+    interacts: [
+      { t: 'radio', x: 170, y: 106, label: 'Central de emergencia' },
+      { t: 'save', x: 638, y: 178, label: 'Registro de enfermaria' }
+    ],
+    lights: [
+      { x: 220, y: 140, r: 150, c: '#d8f3ff' },
+      { x: 650, y: 250, r: 130, c: '#bfe7ff' }
+    ]
+  },
+
+  /* ----------------------------------------------- TUNEL M-4 */
+  tunel: {
+    name: 'Tunel de Manutencao M-4',
+    theme: 'sewer',
+    w: 920, h: 520,
+    dark: 0.72,
+    rain: false,
+    spawn: { x: 78, y: 290 },
+
+    walls: [
+      [0, 0, 920, 18], [0, 502, 920, 18],
+      [0, 0, 18, 250], [0, 332, 18, 188],
+      [902, 0, 18, 250], [902, 332, 18, 188]
+    ],
+
+    props: [
+      { t: 'pipe', x: 80, y: 120, w: 230, h: 20, solid: true },
+      { t: 'pipe', x: 610, y: 390, w: 240, h: 20, solid: true },
+      { t: 'pillar', x: 300, y: 190, w: 46, h: 46, solid: true },
+      { t: 'pillar', x: 580, y: 300, w: 46, h: 46, solid: true },
+      { t: 'console', x: 430, y: 220, w: 160, h: 44, solid: true },
+      { t: 'crate', x: 160, y: 360, w: 34, h: 34, solid: true,
+        breakable: true, crateId: 'tunel_supplies_1', ammo: 12 },
+      { t: 'crate', x: 740, y: 180, w: 34, h: 34, solid: true,
+        breakable: true, crateId: 'tunel_supplies_2', ammo: 8, loot: 'shell' },
+      { t: 'body', x: 650, y: 440, w: 20, h: 8 }
+    ],
+
+    doors: [
+      {
+        id: 'tunel_hospital', label: 'Hospital Municipal',
+        x: 0, y: 250, w: 28, h: 82, ix: 40, iy: 290,
+        to: 'hospital', toDoor: 'hospital_tunnel',
+        arrive: { x: 830, y: 285 }
+      },
+      {
+        id: 'tunel_estacao', label: 'Sala de servico da Estacao',
+        x: 892, y: 250, w: 28, h: 82, ix: 878, iy: 290,
+        to: 'estacao', toDoor: 'estacao_tunel',
+        arrive: { x: 78, y: 287 }
+      }
+    ],
+
+    items: [
+      { t: 'ammo9', x: 360, y: 430, n: 10 },
+      { t: 'herb', x: 820, y: 430 }
+    ],
+    notes: [{ id: 'tunnel_log', x: 480, y: 208 }],
+    enemies: [
+      { t: 'crawler', x: 240, y: 300 },
+      { t: 'crawler', x: 520, y: 390 },
+      { t: 'tick', x: 700, y: 260 },
+      { t: 'tick', x: 740, y: 280 },
+      { t: 'spitter', x: 820, y: 350 }
+    ],
+    lights: [
+      { x: 220, y: 220, r: 100, c: '#7fd8c0' },
+      { x: 700, y: 280, r: 120, c: '#ff6a4a' }
+    ]
+  },
+
+  /* ------------------------------------------- ARQUIVO MORTO */
+  arquivo: {
+    name: 'Arquivo Morto — Caso 0471',
+    theme: 'police',
+    w: 800, h: 480,
+    dark: 0.66,
+    rain: false,
+
+    walls: [
+      [0, 0, 800, 18], [0, 462, 360, 18], [440, 462, 360, 18],
+      [0, 0, 18, 480], [782, 0, 18, 480]
+    ],
+
+    props: [
+      { t: 'shelf', x: 70, y: 70, w: 200, h: 40, solid: true },
+      { t: 'shelf', x: 70, y: 140, w: 200, h: 40, solid: true },
+      { t: 'shelf', x: 530, y: 70, w: 200, h: 40, solid: true },
+      { t: 'shelf', x: 530, y: 140, w: 200, h: 40, solid: true },
+      { t: 'cabinet', x: 700, y: 300, w: 54, h: 62, solid: true },
+      { t: 'desk', x: 300, y: 300, w: 150, h: 52, solid: true },
+      { t: 'typewriter', x: 350, y: 286, w: 28, h: 18, solid: true },
+      { t: 'crate', x: 180, y: 350, w: 34, h: 34, solid: true,
+        breakable: true, crateId: 'arquivo_supplies', ammo: 10 },
+      { t: 'body', x: 590, y: 350, w: 20, h: 8 }
+    ],
+
+    doors: [
+      {
+        id: 'arquivo_delegacia', label: 'Delegacia',
+        x: 360, y: 448, w: 80, h: 32, ix: 400, iy: 442,
+        to: 'delegacia', toDoor: 'delegacia_arquivo',
+        arrive: { x: 290, y: 74 }
+      }
+    ],
+
+    items: [
+      { t: 'ammo9', x: 210, y: 224, n: 8 },
+      { t: 'herb', x: 646, y: 236 }
+    ],
+
+    notes: [
+      { id: 'arquivo_caso', x: 440, y: 286 }
+    ],
+
+    enemies: [
+      { t: 'walker', x: 600, y: 230 },
+      { t: 'crawler', x: 300, y: 400 }
+    ],
+
+    lights: [
+      { x: 180, y: 80, r: 96, c: '#dfe9f0' },
+      { x: 620, y: 80, r: 96, c: '#dfe9f0' }
+    ]
+  },
+
   /* ------------------------------------------------ PRAÇA */
   praca: {
     name: 'Praça Central',
@@ -155,7 +349,7 @@ window.ROOMS = {
       [0, 0, 520, 140], [600, 0, 520, 140],
       [0, 0, 16, 200], [0, 300, 16, 340],
       [1104, 0, 16, 240], [1104, 330, 16, 310],
-      [0, 620, 1120, 20]
+      [0, 620, 626, 20], [696, 620, 424, 20]
     ],
 
     props: [
@@ -183,7 +377,7 @@ window.ROOMS = {
       },
       {
         id: 'praca_farmacia', label: 'Farmácia',
-        x: 548, y: 6, w: 64, h: 32, ix: 580, iy: 48,
+        x: 528, y: 6, w: 64, h: 32, ix: 560, iy: 48,
         to: 'farmacia', toDoor: 'farmacia_praca',
         lock: 'key_farmacia', lockMsg: 'Trancada. Preciso da chave da farmácia.',
         arrive: { x: 580, y: 78 }
@@ -216,7 +410,8 @@ window.ROOMS = {
       { t: 'walker', x: 700, y: 220 },
       { t: 'walker', x: 900, y: 520 },
       { t: 'crawler', x: 420, y: 520 },
-      { t: 'brute', x: 800, y: 390, mutateChance: 0.4 }
+      { t: 'brute', x: 800, y: 390, mutateChance: 0.4 },
+      { t: 'spitter', x: 980, y: 560 }
     ],
 
     lights: [
@@ -235,7 +430,7 @@ window.ROOMS = {
     rain: false,
 
     walls: [
-      [0, 0, 800, 18], [0, 462, 800, 18],
+      [0, 0, 800, 18], [0, 462, 360, 18], [440, 462, 360, 18],
       [0, 0, 18, 480], [782, 0, 18, 480]
     ],
 
@@ -320,11 +515,10 @@ window.ROOMS = {
         arrive: { x: 500, y: 74 }
       },
       {
-        id: 'esgoto_lab', label: 'Porta blindada',
-        x: 1002, y: 252, w: 22, h: 70, ix: 984, iy: 287,
-        to: 'laboratorio', toDoor: 'lab_esgoto',
-        lock: 'keycard', lockMsg: 'Leitor pisca em vermelho. Exige o Cartão R.P.D.',
-        arrive: { x: 958, y: 287 }
+        id: 'esgoto_estacao', label: 'Estação de Tratamento',
+        x: 1002, y: 250, w: 22, h: 70, ix: 984, iy: 285,
+        to: 'estacao', toDoor: 'estacao_esgoto',
+        arrive: { x: 70, y: 287 }
       }
     ],
 
@@ -346,6 +540,89 @@ window.ROOMS = {
     ]
   },
 
+  /* --------------------------------- ESTAÇÃO DE TRATAMENTO */
+  estacao: {
+    name: 'Estação de Tratamento — Bomba 3',
+    theme: 'sewer',
+    w: 960, h: 540,
+    dark: 0.58,
+    rain: false,
+    spawn: { x: 70, y: 287 },
+
+    walls: [
+      [0, 0, 960, 20], [0, 520, 440, 20], [520, 520, 440, 20],
+      [0, 0, 20, 250], [0, 320, 20, 220],
+      [940, 0, 20, 250], [940, 336, 20, 204]
+    ],
+
+    props: [
+      { t: 'pillar', x: 200, y: 140, w: 46, h: 46, solid: true },
+      { t: 'pillar', x: 200, y: 340, w: 46, h: 46, solid: true },
+      { t: 'pillar', x: 720, y: 140, w: 46, h: 46, solid: true },
+      { t: 'pillar', x: 720, y: 340, w: 46, h: 46, solid: true },
+      { t: 'pipe', x: 20, y: 440, w: 210, h: 20, solid: true },
+      { t: 'pipe', x: 710, y: 460, w: 230, h: 20, solid: true },
+      { t: 'console', x: 400, y: 210, w: 160, h: 44, solid: true },
+      { t: 'barrel', x: 120, y: 120, w: 22, h: 22, solid: true },
+      { t: 'barrel', x: 840, y: 120, w: 22, h: 22, solid: true },
+      { t: 'crate', x: 560, y: 360, w: 34, h: 34, solid: true,
+        breakable: true, crateId: 'estacao_supplies_1', ammo: 8 },
+      { t: 'crate', x: 120, y: 300, w: 34, h: 34, solid: true,
+        breakable: true, crateId: 'estacao_supplies_2', ammo: 8, loot: 'shell' },
+      { t: 'body', x: 480, y: 430, w: 20, h: 8 }
+    ],
+
+    doors: [
+      {
+        id: 'estacao_tunel', label: 'Tunel M-4',
+        x: 940, y: 252, w: 20, h: 84, ix: 928, iy: 294,
+        to: 'tunel', toDoor: 'tunel_estacao',
+        arrive: { x: 852, y: 290 }
+      },
+      {
+        id: 'estacao_esgoto', label: 'Esgoto',
+        x: 0, y: 250, w: 28, h: 70, ix: 40, iy: 285,
+        to: 'esgoto', toDoor: 'esgoto_estacao',
+        arrive: { x: 958, y: 287 }
+      },
+      {
+        id: 'estacao_lab', label: 'Comporta do laboratório',
+        x: 440, y: 508, w: 80, h: 32, ix: 480, iy: 500,
+        to: 'laboratorio', toDoor: 'lab_estacao',
+        lock: 'pump_on', lock2: 'keycard',
+        lockMsg: 'Comporta travada. Acione a bomba de purga e use o Cartão R.P.D.',
+        arrive: { x: 66, y: 287 }
+      }
+    ],
+
+    items: [
+      { t: 'ammo9', x: 300, y: 440, n: 10 },
+      { t: 'herb', x: 820, y: 300 }
+    ],
+
+    notes: [
+      { id: 'estacao_bomba', x: 120, y: 240 }
+    ],
+
+    enemies: [
+      { t: 'walker', x: 340, y: 310 },
+      { t: 'crawler', x: 640, y: 260 },
+      { t: 'crawler', x: 760, y: 420 },
+      { t: 'brute', x: 500, y: 160, mutateChance: 0.35 },
+      { t: 'spitter', x: 870, y: 250 }
+    ],
+
+    interacts: [
+      { t: 'pump', x: 480, y: 254, label: 'Bomba de purga' }
+    ],
+
+    lights: [
+      { x: 480, y: 240, r: 140, c: '#7fd8c0' },
+      { x: 160, y: 120, r: 90, c: '#ff6a4a' },
+      { x: 820, y: 460, r: 90, c: '#7fd8c0' }
+    ]
+  },
+
   /* -------------------------------------------- LABORATÓRIO */
   laboratorio: {
     name: 'Umbrella — Subsolo 3',
@@ -357,7 +634,8 @@ window.ROOMS = {
 
     walls: [
       [0, 0, 18, 250], [0, 320, 18, 220],
-      [0, 0, 960, 18], [0, 522, 960, 18], [942, 0, 18, 540]
+      [0, 0, 960, 18], [0, 522, 960, 18],
+      [942, 0, 18, 540]
     ],
 
     props: [
@@ -376,10 +654,18 @@ window.ROOMS = {
 
     doors: [
       {
-        id: 'lab_esgoto', label: 'Esgoto',
-        x: 0, y: 252, w: 28, h: 70, ix: 40, iy: 287,
-        to: 'esgoto', toDoor: 'esgoto_lab',
-        arrive: { x: 62, y: 287 }
+        id: 'lab_estacao', label: 'Estação de Tratamento',
+        x: 0, y: 250, w: 28, h: 70, ix: 40, iy: 285,
+        to: 'estacao', toDoor: 'estacao_lab',
+        arrive: { x: 70, y: 287 }
+      },
+      {
+        id: 'lab_elevator', label: 'Elevador de serviço',
+        x: 858, y: 40, w: 72, h: 74, ix: 894, iy: 128,
+        to: 'terraco', toDoor: 'terraco_lab',
+        lock: 'power', lock2: 'keycard',
+        lockMsg: 'Elevador sem energia ou sem autorização do Cartão R.P.D.',
+        arrive: { x: 894, y: 128 }
       }
     ],
 
@@ -398,7 +684,8 @@ window.ROOMS = {
       { t: 'walker', x: 400, y: 430 },
       { t: 'walker', x: 700, y: 270 },
       { t: 'crawler', x: 880, y: 220 },
-      { t: 'brute', x: 520, y: 440, mutateChance: 0.35 }
+      { t: 'brute', x: 520, y: 440, mutateChance: 0.35 },
+      { t: 'spitter', x: 780, y: 250 }
     ],
 
     interacts: [
@@ -423,7 +710,7 @@ window.ROOMS = {
     rain: true,
 
     walls: [
-      [0, 0, 800, 18], [0, 462, 800, 18],
+      [0, 0, 800, 18], [0, 462, 360, 18], [440, 462, 360, 18],
       [0, 0, 18, 480], [782, 0, 18, 480]
     ],
 
@@ -445,11 +732,15 @@ window.ROOMS = {
         id: 'terraco_lab', label: 'Elevador',
         x: 360, y: 446, w: 80, h: 34, ix: 400, iy: 442,
         to: 'laboratorio', toDoor: 'lab_elevator',
-        arrive: { x: 400, y: 400 }
+        arrive: { x: 400, y: 404 }
       }
     ],
 
-    items: [],
+    items: [
+      { t: 'shell', x: 62, y: 210, n: 10 },
+      { t: 'ammo9', x: 700, y: 200, n: 36 },
+      { t: 'herb', x: 400, y: 360 }
+    ],
 
     notes: [],
 
@@ -509,6 +800,9 @@ window.ROOMS = {
       { t: 'herb', x: 730, y: 90 }
     ],
     notes: [{ id: 'rota', x: 430, y: 382 }],
+    interacts: [
+      { t: 'mount', x: 620, y: 405, label: 'Gato mutante' }
+    ],
     enemies: [
       { t: 'walker', x: 350, y: 220 },
       { t: 'crawler', x: 620, y: 280 }
@@ -557,7 +851,8 @@ window.ROOMS = {
     notes: [{ id: 'registro_galpao', x: 472, y: 242 }],
     enemies: [
       { t: 'brute', x: 430, y: 260, mutateChance: 0.5 },
-      { t: 'walker', x: 650, y: 360 }
+      { t: 'walker', x: 650, y: 360 },
+      { t: 'spitter', x: 680, y: 220 }
     ],
     lights: [
       { x: 180, y: 180, r: 110, c: '#d8f3ff' },

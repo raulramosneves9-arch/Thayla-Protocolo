@@ -10,15 +10,78 @@ window.LORE = {
 
   intro: [
     { who: '', text: 'Guarannapuava City. 03h12. A chuva não para há três dias.' },
-    { who: 'THAYLA', text: 'Três dias sem contato com a delegacia daqui. O último rádio repetiu uma palavra só: "cura".' },
-    { who: 'THAYLA', text: 'Sou Thayla Kennedy, policial civil. Investigadora. Vim buscar respostas.' },
-    { who: 'THAYLA', text: 'Dizem que o Dr. Raul Tickmann transformou a própria cidade em cobaia. A imprensa apelidou o desastre de UmbrellaRaulTick.' },
-    { who: 'THAYLA', text: 'Raul... você era o melhor de nós. Antes de virar isso.' },
-    { who: 'THAYLA', text: 'Se ainda existe um homem aí dentro, existe uma cura. E eu vou encontrá-la.' },
-    { who: '', text: 'CONTROLES:  WASD mover  •  MOUSE mirar  •  CLIQUE atirar  •  F faca  •  ESPAÇO esquiva  •  E interagir  •  TAB inventário' }
+    { who: 'THAYLA', text: 'Sou Thayla Kennedy, policial civil. O último rádio repetiu uma palavra só: "cura".' },
+    { who: 'THAYLA', text: 'Raul... você era o melhor de nós. Antes de virar isso.' }
+  ],
+
+  /* abertura cinematográfica — cenas com arte procedural e legendas */
+  opening: [
+    {
+      art: 'city',
+      text: 'Guarannapuava, 03 de novembro de 1998.\nA cidade amanheceu sem telefone, sem energia e sem vozes.',
+      dur: 6.2
+    },
+    {
+      art: 'hospital',
+      text: 'Hospital Municipal.\nOs sobreviventes falavam de uma quarentena secreta.\nE de um paciente que chegou antes do primeiro caso.',
+      dur: 6.8
+    },
+    {
+      art: 'outbreak',
+      text: 'O surto não veio de fora.\nNasceu debaixo das ruas, nos túneis da estação de tratamento.',
+      dur: 6.4
+    },
+    {
+      art: 'lab',
+      text: 'A Umbrella chamou de Protocolo Guarannapuava.\nO responsável tinha nome, crachá e um rosto que você conhece:\nDoutor Raul Tickmann.',
+      dur: 7.0
+    },
+    {
+      art: 'tunnel',
+      text: 'Enquanto a cidade caía,\nos túneis de manutenção continuaram funcionando.\nEram a única rota alternativa para o subsolo.',
+      dur: 6.6
+    },
+    {
+      art: 'serum',
+      text: 'Ele criou o Soro R-7.\nA única cura — e a única pessoa capaz de aplicá-la é você.',
+      dur: 6.0
+    },
+    {
+      art: 'thayla',
+      text: 'Você é Thayla Kennedy. Policial. Irmã.\nA última pessoa nesta cidade que ainda pode trazer Raul de volta.',
+      dur: 6.4
+    },
+    {
+      art: 'badge',
+      text: 'A chuva não vai parar.\nEntre na cidade. Encontre o soro. Encontre Raul.',
+      dur: 5.4
+    }
   ],
 
   docs: {
+    hospital_radio: {
+      type: 'REGISTRO DE RADIO',
+      code: 'Hospital Municipal — canal 6',
+      title: 'A voz que sobrou',
+      body: [
+        '21:40 — "Somos vinte pessoas no porão. Temos energia por mais uma hora."',
+        '21:52 — "A enfermeira Valeria disse que ninguém entra no Hospital sem o cartão azul."',
+        '22:16 — "O paciente da sala 13 não morreu. Ele abriu os olhos depois da autópsia."',
+        '22:31 — silêncio.',
+        'No bloco de notas: "Procure a central. Tire o transmissor do ar. Não deixe eles ouvirem o que nós sabemos."'
+      ]
+    },
+    tunnel_log: {
+      type: 'DIARIO DE MANUTENCAO',
+      code: 'Tunel M-4',
+      title: 'A drenagem abriu',
+      body: [
+        'Na terça-feira, a comporta M-4 começou a abrir sozinha.',
+        'O supervisor mandou soldar o portão. A solda derreteu antes de esfriar.',
+        'Depois ouvimos vozes dentro dos canos. Não eram os trabalhadores desaparecidos.',
+        'Anotamos o que vieram dizer: "Raul chegou antes. Thayla chega depois. O protocoló foi escrito ao contrário."'
+      ]
+    },
     boletim: {
       type: 'BOLETIM DE OCORRÊNCIA',
       code: '#0471 — 23/10 — 21h40',
@@ -142,6 +205,29 @@ window.LORE = {
         'O corpo voltou maior, mais rápido e sem qualquer reação à dor. A munição comum ainda o detém, mas não por muito tempo.',
         'Tranquei os caixotes com as últimas balas no depósito. O pé de cabra da delegacia ainda deve servir.'
       ]
+    },
+
+    arquivo_caso: {
+      type: 'RELATÓRIO INTERNO',
+      code: 'Arquivo morto — caso 0471',
+      title: 'O que sobrou do doutor',
+      body: [
+        'Raul Tickmann pediu transferência para a estação de tratamento três dias antes do surto. O pedido foi negado.',
+        'Nos registros de acesso, ele entrou no subsolo 3 às 22h10 e saiu às 22h14. Quatro minutos. Tempo suficiente para liberar o A-3.',
+        'A delegada anexou uma observação manuscrita: "Ele não fugiu. Ficou esperando alguém."',
+        'Na última página, uma lista de nomes riscados. O último ainda está legível: THAYLA KENNEDY.'
+      ]
+    },
+
+    estacao_bomba: {
+      type: 'REGISTRO DE MANUTENÇÃO',
+      code: 'Estação de Tratamento — bomba 3',
+      title: 'Purga manual',
+      body: [
+        'A bomba de purga precisa ser acionada na sala de máquinas. Sem ela, a comporta do laboratório não abre.',
+        'O ninho cresceu dentro dos filtros. Se algo se mexer nos canos, não é vazamento.',
+        'Última anotação do turno: "A rainha subiu pelo dreno 12. Deus nos ajude, ela está pondo."'
+      ]
     }
   },
 
@@ -155,21 +241,39 @@ window.LORE = {
     bula: { label: 'Protocolo do Soro R-7', doc: 'bula' },
     memorando: { label: 'Memorando 88-B', doc: 'memorando' },
     rota: { label: 'Mapa de evacuação', doc: 'rota' },
-    registro_galpao: { label: 'Registro do depósito', doc: 'registro_galpao' }
+    registro_galpao: { label: 'Registro do depósito', doc: 'registro_galpao' },
+    arquivo_caso: { label: 'Relatório do caso 0471', doc: 'arquivo_caso' },
+    estacao_bomba: { label: 'Registro da bomba 3', doc: 'estacao_bomba' },
+    hospital_radio: { label: 'Registro do rádio', doc: 'hospital_radio' },
+    tunnel_log: { label: 'Diário do túnel M-4', doc: 'tunnel_log' }
   },
 
   objectives: {
     start: 'Chegue à Delegacia de Guarannapuava.',
+    hospital: 'Investigue o Hospital Municipal e a transmissão no porão.',
+    tunnel: 'Crie uma rota pelo túnel M-4 até a Estação de Tratamento.',
     delegacia: 'Investigue a delegacia. Encontre o Cartão R.P.D.',
+    arquivo: 'Opcional: vasculhe o arquivo morto da delegacia.',
     farmacia: 'Siga até a Farmácia, na Praça Central.',
     esgoto: 'Desça ao esgoto. Extraia o núcleo da carrapato-rainha.',
+    estacao: 'Atravesse a Estação de Tratamento até o laboratório.',
+    purga: 'Sala de máquinas: acione a bomba de purga.',
     lab: 'Laboratório subterrâneo: restaure a energia.',
     sintese: 'Sintetize o Soro R-7 na centrífuga.',
     terraco: 'Suba ao terraço. Encontre Raul.',
+    raul_monster: 'Raul perdeu o controle. Abaixe-o sem matá-lo. Use o território e conserve munição.',
     final: 'Aplique a cura — ou decida o que ele merece.'
   },
 
   dialogue: {
+    hospital: [
+      { who: 'THAYLA', text: 'O Hospital Municipal. Ainda tem macas no corredor.' },
+      { who: 'THAYLA', text: 'A central de rádio pode revelar por que Raul chegou antes do surto.' }
+    ],
+    tunnel: [
+      { who: 'THAYLA', text: 'Túnel M-4. Pelo menos aqui os zumbis não esperam em fila de trânsito.' },
+      { who: 'THAYLA', text: 'Esse caminho sai perto da estação. Estou chegando mais perto da verdade.' }
+    ],
     delegacia: [
       { who: 'THAYLA', text: 'Cheiro de ferrugem. O boletim não exagerou.' },
       { who: 'THAYLA', text: 'Preciso do cartão de acesso e da chave da farmácia. E de munição. Muita munição.' }
@@ -200,9 +304,27 @@ window.LORE = {
       { who: 'THAYLA', text: 'Um atalho entre a Rua XV e a praça. A cidade ainda tem caminhos que não aparecem no mapa.' },
       { who: 'THAYLA', text: 'A porta do depósito está presa. O pé de cabra pode abrir, se eu encontrar um.' }
     ],
+    mount: [
+      { who: 'THAYLA', text: 'Um gato. Ou o que sobrou de um gato.' },
+      { who: 'THAYLA', text: 'A pata está presa numa armadilha. Ele não rosna. Só me olha.' },
+      { who: 'THAYLA', text: 'Carvão. Se eu te soltar, você me leva até o fim?' }
+    ],
     galpao: [
       { who: 'THAYLA', text: 'Caixotes de munição. E marcas de garras por dentro.' },
       { who: 'THAYLA', text: 'Se esses grandões voltarem depois de cair, eu não vou dar as costas.' }
+    ],
+    arquivo: [
+      { who: 'THAYLA', text: 'O arquivo morto. Cheiro de papel velho e café requentado.' },
+      { who: 'THAYLA', text: 'Se o caso do Raul está em algum lugar, é aqui. A cidade guarda tudo o que não consegue resolver.' }
+    ],
+    estacao: [
+      { who: 'THAYLA', text: 'A Estação de Tratamento. O boletim dizia que o A-3 foi liberado aqui.' },
+      { who: 'THAYLA', text: 'A comporta do laboratório está travada. Preciso acionar a bomba de purga.' },
+      { who: 'THAYLA', text: 'Ouço água correndo onde não deveria haver água.' }
+    ],
+    pump: [
+      { who: 'THAYLA', text: 'Bomba de purga girando. A comporta cedeu.' },
+      { who: 'THAYLA', text: 'O laboratório está logo abaixo. Raul, eu estou chegando.' }
     ],
     power: [
       { who: 'THAYLA', text: 'Luz. Agora sim.' },

@@ -14,9 +14,11 @@ function makeCtx() {
     imageSmoothingEnabled: false,
     fillRect() {}, clearRect() {}, strokeRect() {},
     beginPath() {}, closePath() {}, moveTo() {}, lineTo() {},
+    quadraticCurveTo() {}, bezierCurveTo() {},
     arc() {}, ellipse() {}, rect() {}, clip() {},
     fill() {}, stroke() {}, save() {}, restore() {},
     translate() {}, rotate() {}, scale() {}, setTransform() {},
+    setLineDash() {}, getLineDash() { return []; },
     drawImage() {}, fillText() {}, strokeText() {},
     createRadialGradient: () => grad,
     createLinearGradient: () => grad,
@@ -139,6 +141,14 @@ function hold(code, on = true) {
 log('--- boot ---');
 check('boot', () => g.boot());
 check('title frames', () => step(30));
+check('menu do título visível', () => {
+  const drawn = [];
+  const originalFillText = g.GCTX.fillText;
+  g.GCTX.fillText = text => drawn.push(String(text));
+  try { g.render(); }
+  finally { g.GCTX.fillText = originalFillText; }
+  if (!drawn.includes('NOVO JOGO')) throw new Error('opção NOVO JOGO não foi renderizada');
+});
 check('tutorial PC completo', () => {
   g.beginTutorial('menu');
   step(2);
@@ -165,6 +175,16 @@ check('tutorial PC completo', () => {
   if (g.__thayla.getState() !== 'title') throw new Error('não voltou ao título: ' + g.__thayla.getState());
   if (!g.localStorage.getItem('thayla_tut_done')) throw new Error('conclusão não foi salva');
 });
+check('abertura narrada inicia e libera o controle', () => {
+  g.backToTitle();
+  g.titleChoose('new');
+  step(2);
+  if (g.__thayla.getState() !== 'opening') throw new Error('abertura não abriu: ' + g.__thayla.getState());
+  for (let i = 0; i < g.LORE.opening.length; i++) { press('Enter'); step(2); }
+  if (g.__thayla.getState() !== 'play') throw new Error('abertura não liberou o jogo: ' + g.__thayla.getState());
+  if (g.__thayla.getRoom().id !== 'rua') throw new Error('jogo não começou na rua');
+});
+
 check('new game', () => g.newGame());
 check('intro dialogue frames', () => step(10));
 
@@ -269,6 +289,59 @@ check('inventário centralizado e fecha por toque', () => {
   if (g.__thayla.getState() !== 'play') throw new Error('toque não fechou o inventário');
 });
 
+check('mapa abre, marca salas e fecha', () => {
+  g.loadRoom('rua', { x: 300, y: 390 });
+  g.__thayla.setState('play');
+  press('KeyM'); step(1);
+  if (g.__thayla.getState() !== 'map') throw new Error('mapa não abriu');
+  g.loadRoom('praca', { x: 600, y: 560 });
+  g.openMap();
+  g.render();
+  if (!g.visitedRooms || !g.visitedRooms.rua || !g.visitedRooms.praca) {
+    throw new Error('mapa não registrou as salas visitadas');
+  }
+  press('Escape'); step(1);
+  if (g.__thayla.getState() !== 'play') throw new Error('mapa não fechou');
+});
+
+check('mapa lista todas as salas e rotas', () => {
+  const roomIds = Object.keys(g.ROOMS);
+  const nodeIds = Object.keys(g.MAP_NODES);
+  if (nodeIds.length !== roomIds.length) {
+    throw new Error('mapa com ' + nodeIds.length + ' nós para ' + roomIds.length + ' salas');
+  }
+  for (const id of roomIds) {
+    const node = g.MAP_NODES[id];
+    if (!node) throw new Error('sala fora do mapa: ' + id);
+    if (node.x < 0 || node.x > 1 || node.y < 0 || node.y > 1) {
+      throw new Error('nó fora da área: ' + id);
+    }
+    for (const door of (g.ROOMS[id].doors || [])) {
+      if (!g.MAP_NODES[door.to]) throw new Error('rota sem destino: ' + id + ' -> ' + door.to);
+      const back = g.ROOMS[door.to].doors.find(d => d.id === door.toDoor);
+      if (!back || back.to !== id) throw new Error('rota sem retorno: ' + id + ' -> ' + door.to);
+    }
+  }
+
+  g.loadRoom('rua', { x: 300, y: 390 });
+  g.openMap();
+  g.render();
+  if (g.mapNodeRects.length < 4) throw new Error('mapa não marcou a sala e os vizinhos');
+
+  const rect = g.mapNodeRects.find(r => r.id === 'delegacia');
+  if (!rect) throw new Error('delegacia não apareceu no mapa');
+  const oldCx = g.Input.mouse.cx, oldCy = g.Input.mouse.cy;
+  g.Input.mouse.cx = (rect.x + rect.w / 2) * g.Render.scale + g.Render.ox;
+  g.Input.mouse.cy = (rect.y + rect.h / 2) * g.Render.scale + g.Render.oy;
+  step(1);
+  if (g.mapSelected !== 'delegacia') throw new Error('mouse não selecionou a sala');
+
+  g.Input.mouse.cx = oldCx;
+  g.Input.mouse.cy = oldCy;
+  press('Escape'); step(1);
+  if (g.__thayla.getState() !== 'play') throw new Error('mapa não fechou');
+});
+
 check('pausa, volume, mudo e controles', () => {
   const originalVolume = g.Sfx.getVolume();
   g.__thayla.setState('play');
@@ -293,7 +366,7 @@ check('pausa, volume, mudo e controles', () => {
 });
 
 log('--- salas ---');
-const rooms = ['delegacia', 'praca', 'farmacia', 'esgoto', 'laboratorio', 'terraco', 'beco', 'galpao'];
+const rooms = ['delegacia', 'arquivo', 'praca', 'farmacia', 'hospital', 'tunel', 'esgoto', 'estacao', 'laboratorio', 'terraco', 'beco', 'galpao'];
 for (const r of rooms) {
   check('carrega/renderiza ' + r, () => {
     g.loadRoom(r, null);
@@ -338,6 +411,95 @@ check('rotas de exploração conectadas e depósito trancado', () => {
   g.useDoor(g.ROOMS.galpao.doors[0]);
   step(50);
   if (g.__thayla.getRoom().id !== 'beco') throw new Error('saída do depósito não funcionou');
+});
+
+check('novas rotas: arquivo e estação de tratamento', () => {
+  const routes = [
+    ['delegacia', 'delegacia_arquivo', 'arquivo', 'arquivo_delegacia'],
+    ['rua', 'rua_delegacia', 'delegacia', 'delegacia_rua'],
+    ['delegacia', 'delegacia_hospital', 'hospital', 'hospital_delegacia'],
+    ['esgoto', 'esgoto_estacao', 'estacao', 'estacao_esgoto'],
+    ['estacao', 'estacao_lab', 'laboratorio', 'lab_estacao'],
+    ['hospital', 'hospital_tunnel', 'tunel', 'tunel_hospital'],
+    ['tunel', 'tunel_estacao', 'estacao', 'estacao_tunel']
+  ];
+  for (const [fromId, doorId, toId, returnId] of routes) {
+    const door = g.ROOMS[fromId].doors.find(d => d.id === doorId);
+    const reverse = g.ROOMS[toId].doors.find(d => d.id === returnId);
+    if (!door || !reverse || door.to !== toId || door.toDoor !== returnId ||
+        reverse.to !== fromId || reverse.toDoor !== doorId) {
+      throw new Error('rota incompleta: ' + fromId + ' -> ' + toId);
+    }
+  }
+  for (const [roomId, room] of Object.entries(g.ROOMS)) {
+    for (const door of room.doors || []) {
+      for (const wall of room.walls) {
+        const overlaps = door.x < wall[0] + wall[2] && door.x + door.w > wall[0] &&
+          door.y < wall[1] + wall[3] && door.y + door.h > wall[1];
+        if (overlaps) throw new Error('porta bloqueada pela parede: ' + roomId + '/' + door.id);
+      }
+    }
+  }
+  if (g.ROOMS.rua.doors.some(d => d.to === 'hospital')) {
+    throw new Error('o hospital deve ser acessado pela delegacia');
+  }
+
+  const mainRoute = [
+    ['rua', 'rua_delegacia', 'delegacia'],
+    ['delegacia', 'delegacia_hospital', 'hospital'],
+    ['hospital', 'hospital_tunnel', 'tunel'],
+    ['tunel', 'tunel_estacao', 'estacao'],
+    ['estacao', 'estacao_lab', 'laboratorio']
+  ];
+  const flags = g.__thayla.flags();
+  flags.hospital_radio = flags.pump_on = flags.keycard = true;
+  for (const [fromId, doorId, toId] of mainRoute) {
+    g.loadRoom(fromId, null);
+    g.__thayla.setState('play');
+    const door = g.ROOMS[fromId].doors.find(d => d.id === doorId);
+    g.useDoor(door);
+    step(50);
+    if (g.__thayla.getRoom().id !== toId) {
+      throw new Error('trajeto principal desviou: ' + fromId + ' -> ' + toId);
+    }
+  }
+
+  const f = g.__thayla.flags();
+  g.loadRoom('hospital', { x: 400, y: 430 });
+  g.__thayla.setState('play');
+  f.hospital_radio = false;
+  g.useInteract({ t: 'radio' });
+  if (!f.hospital_radio) throw new Error('central de emergência não liberou o túnel');
+  for (let i = 0; i < 20 && g.__thayla.getState() === 'doc'; i++) {
+    press('KeyE'); step(1);
+  }
+  g.__thayla.setState('play');
+
+  g.loadRoom('estacao', { x: 480, y: 300 });
+  g.__thayla.setState('play');
+  f.pump_on = false;
+  f.keycard = false;
+  const labDoor = g.ROOMS.estacao.doors.find(d => d.id === 'estacao_lab');
+  g.useDoor(labDoor);
+  step(50);
+  if (g.__thayla.getRoom().id !== 'estacao') throw new Error('comporta abriu sem purga');
+
+  g.useInteract({ t: 'pump' });
+  if (!f.pump_on) throw new Error('bomba de purga não ativou');
+  for (let i = 0; i < 20 && g.__thayla.getState() === 'dialogue'; i++) {
+    press('KeyE'); step(1);
+  }
+  g.__thayla.setState('play');
+  g.loadRoom('estacao', { x: 480, y: 300 });
+  f.pump_on = true; f.keycard = false;
+  g.useDoor(labDoor);
+  step(50);
+  if (g.__thayla.getRoom().id !== 'estacao') throw new Error('comporta abriu sem cartão');
+
+  f.keycard = true;
+  g.useDoor(labDoor);
+  step(60);
+  if (g.__thayla.getRoom().id !== 'laboratorio') throw new Error('comporta não abriu com purga e cartão');
 });
 
 check('caixote derrubado por tiro, loot e persistência', () => {
@@ -385,8 +547,8 @@ check('toque no X fecha documento', () => {
   step(1);
   g.Input.touch.tap = true;
   g.Input.mouse.clicked = true;
-  g.Input.mouse.x = g.docCloseRect.x + g.docCloseRect.w / 2;
-  g.Input.mouse.y = g.docCloseRect.y + g.docCloseRect.h / 2;
+  g.Input.mouse.cx = (g.docCloseRect.x + g.docCloseRect.w / 2) * g.Render.scale + g.Render.ox;
+  g.Input.mouse.cy = (g.docCloseRect.y + g.docCloseRect.h / 2) * g.Render.scale + g.Render.oy;
   step(1);
   if (g.__thayla.getState() !== 'play') throw new Error('toque não fechou o documento');
 });
@@ -496,9 +658,12 @@ check('síntese do soro', () => {
   if (!f.cure) throw new Error('soro não sintetizado');
 });
 
-check('final da cura', () => {
+check('final da cura revela, acelera e volta ao menu', () => {
   g.showEnding('cure');
-  step(90);
+  step(20);
+  if (g.__thayla.getState() !== 'ending') throw new Error('final não abriu');
+  press('Enter'); step(2);
+  if (g.__thayla.getState() !== 'ending') throw new Error('primeiro Enter não apenas acelerou');
   press('Enter'); step(2);
   if (g.__thayla.getState() !== 'title') throw new Error('não voltou ao menu: ' + g.__thayla.getState());
 });
@@ -516,7 +681,17 @@ check('transformação do Raul e diálogo de resgate', () => {
     press('KeyE'); step(1);
   }
   if (!f.raul_fight) throw new Error('confronto não retomou após a fala');
-  g.defeatRaul(raul);
+
+  g.loadRoom('terraco', { x: 400, y: 400 });
+  const again = g.__thayla.getRoom().enemies.find(e => e.type === 'raul');
+  if (!again || again.form !== 'monster' || again.hp <= 0 || again.maxhp !== 900) {
+    throw new Error('fase monstruosa não persistiu ao reentrar');
+  }
+  if (!f.raul_fight) throw new Error('luta monstruosa não retomou ao reentrar');
+
+  g.defeatRaul(again);
+  if (again.form !== 'human' || !again.kneeling) throw new Error('Raul não voltou à forma humana');
+  if (f.raul_transformed) throw new Error('flag monstruosa não foi limpa após a derrota');
   for (let i = 0; i < 30 && g.__thayla.getState() === 'dialogue'; i++) {
     press('KeyE'); step(1);
   }
@@ -548,6 +723,12 @@ check('escolhas levam aos três finais', () => {
     step(1);
     for (let i = 0; i < route.index; i++) { press('ArrowDown'); step(1); }
     press('Enter'); step(1);
+    if (route.id === 'cure') {
+      let guard = 0;
+      while (g.__thayla.getState() === 'dialogue' && guard++ < 40) {
+        press('KeyE'); step(1);
+      }
+    }
     if (g.__thayla.getState() !== 'ending' || g.ending.id !== route.id) {
       throw new Error(route.id + ' não abriu: ' + g.__thayla.getState());
     }
@@ -569,6 +750,87 @@ check('escolha final por toque/clique', () => {
     throw new Error('clique não iniciou o final');
   }
   g.backToTitle();
+});
+
+check('retry no terraço reinicia o confronto em forma humana', () => {
+  const f = g.__thayla.flags();
+  f.raul_done = false;
+  f.raul_intro = true;
+  f.raul_transformed = true;
+  f.raul_fight = true;
+  g.loadRoom('terraco', { x: 400, y: 400 });
+  const monster = g.__thayla.getRoom().enemies.find(e => e.type === 'raul');
+  if (!monster || monster.form !== 'monster') throw new Error('cenário monstruoso não montou');
+  g.retry();
+  const human = g.__thayla.getRoom().enemies.find(e => e.type === 'raul');
+  if (!human || human.form !== 'human') throw new Error('retry não devolveu Raul humano');
+  if (f.raul_transformed || f.raul_fight) throw new Error('flags do confronto não foram reiniciadas');
+  for (let i = 0; i < 20 && g.__thayla.getState() === 'dialogue'; i++) {
+    press('KeyE'); step(1);
+  }
+  g.backToTitle();
+});
+
+check('cuspidor carrega e dispara bile à distância', () => {
+  g.loadRoom('hospital', { x: 400, y: 200 });
+  g.__thayla.setState('play');
+  const sp = g.__thayla.getRoom().enemies.find(e => e.type === 'spitter');
+  if (!sp) throw new Error('cuspidor ausente no hospital');
+  sp.x = p.x + 200; sp.y = p.y;
+  sp.awake = true; sp.acidCd = 0; sp.atkWind = 0;
+  g.ebullets.length = 0;
+  g.updateEnemies(0.02);
+  if (sp.atkWind <= 0) throw new Error('cuspidor não carregou o ataque');
+  g.updateEnemies(1);
+  if (!g.ebullets.length) throw new Error('cuspidor não disparou');
+  if (!g.ebullets.every(b => b.kind === 'bile' && b.dmg > 0)) {
+    throw new Error('bile sem tipo ou dano');
+  }
+});
+
+log('--- montaria ---');
+check('gato mutante vira montaria no beco', () => {
+  g.newGame();
+  g.loadRoom('beco', { x: 620, y: 405 });
+  g.__thayla.setState('play');
+  const ic = g.__thayla.getRoom().interacts.find(i => i.t === 'mount');
+  if (!ic) throw new Error('gato mutante ausente no beco');
+  g.useInteract(ic);
+  if (!g.__thayla.flags().mount) throw new Error('montaria não foi adquirida');
+  if (!g.player.mounted) throw new Error('jogador não montou');
+  for (let i = 0; i < 20 && g.__thayla.getState() === 'dialogue'; i++) {
+    press('KeyE'); step(1);
+  }
+  if (g.__thayla.getState() !== 'play') throw new Error('diálogo da montaria não fechou');
+});
+
+check('R alterna a montaria e o save preserva', () => {
+  g.__thayla.setState('play');
+  press('KeyR'); step(1);
+  if (g.player.mounted) throw new Error('R não desmontou');
+  press('KeyR'); step(1);
+  if (!g.player.mounted) throw new Error('R não montou de novo');
+  g.saveGame();
+  g.backToTitle();
+  g.loadGame();
+  if (!g.player.mounted) throw new Error('estado da montaria não foi salvo');
+});
+
+check('salto da montaria fere inimigos', () => {
+  g.loadRoom('beco', { x: 400, y: 300 });
+  g.__thayla.setState('play');
+  g.__thayla.flags().mount = true;
+  g.setMounted(true, true);
+  const enemy = g.__thayla.getRoom().enemies.find(e => e.type === 'walker');
+  enemy.x = g.player.x + 42;
+  enemy.y = g.player.y;
+  enemy.awake = true;
+  const hp = enemy.hp;
+  hold('KeyD', true);
+  press('Space');
+  step(10);
+  hold('KeyD', false);
+  if (enemy.hp >= hp) throw new Error('salto não causou dano');
 });
 
 log('--- save/load ---');

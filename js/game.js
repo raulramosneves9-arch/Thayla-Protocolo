@@ -43,6 +43,7 @@ var nearest = null;
 var lastEntry = null;
 var saveExists = false;
 var baseCache = {};
+var visitedRooms = {};
 var booted = false;
 
 var player = {
@@ -51,7 +52,8 @@ var player = {
   aim: 0, face: 1, speed: 84, walkT: 0, moving: false,
   footstepCd: 0,
   shootCd: 0, knifeCd: 0, dodge: 0, dodgeCd: 0, dodgeX: 0, dodgeY: 0,
-  inv: 0, hurt: 0, muzzle: 0, dead: false
+  inv: 0, hurt: 0, muzzle: 0, dead: false,
+  mounted: false, pounce: false, pounceHits: null
 };
 
 var bullets = [], ebullets = [], parts = [], floaters = [];
@@ -60,6 +62,27 @@ var bullets = [], ebullets = [], parts = [], floaters = [];
 
 function showToast(txt) { toastMsg = { txt: txt, t: 2.4 }; }
 function setObjective(txt) { objective = txt; }
+
+function setMounted(on, silent) {
+  player.mounted = !!on;
+  player.hw = on ? 6 : 5;
+  player.hh = on ? 7 : 6;
+  player.pounce = false;
+  player.pounceHits = null;
+  if (!on) player.dodge = 0;
+  if (!silent) {
+    Sfx.mount();
+    showToast(on ? 'CARVÃO — MONTARIA ATIVA' : 'VOCÊ DESMONTOU');
+  }
+}
+
+function toggleMount() {
+  if (!flags.mount) {
+    showToast('Nenhuma montaria por perto.');
+    return;
+  }
+  setMounted(!player.mounted);
+}
 
 function itemName(t) {
   return {
@@ -74,6 +97,7 @@ function makeEnemy(type, x, y, uid, mutateChance) {
     walker: { hp: 105, speed: 26, dmg: 10, reach: 14, windup: 0.34, hw: 6, hh: 7 },
     crawler: { hp: 70, speed: 46, dmg: 8, reach: 12, windup: 0.26, hw: 7, hh: 4 },
     tick: { hp: 24, speed: 60, dmg: 5, reach: 9, windup: 0.16, hw: 4, hh: 3 },
+    spitter: { hp: 90, speed: 24, dmg: 9, reach: 14, windup: 0.62, hw: 7, hh: 6 },
     brute: { hp: 320, speed: 22, dmg: 22, reach: 20, windup: 0.58, hw: 11, hh: 11 },
     queen: { hp: 600, speed: 22, dmg: 14, reach: 28, windup: 0.5, hw: 20, hh: 14 },
     raul: { hp: 1200, speed: 54, dmg: 16, reach: 16, windup: 0.35, hw: 6, hh: 7 }
@@ -101,6 +125,8 @@ function loadRoom(id, pos) {
   if (!def) return;
 
   roomId = id;
+  if (!visitedRooms) visitedRooms = {};
+  visitedRooms[id] = true;
   var ws = world[id];
   if (!ws) ws = world[id] = { taken: {}, killed: {}, broken: {}, blood: [], coreX: 0, coreY: 0 };
   if (!ws.taken) ws.taken = {};
@@ -196,7 +222,12 @@ function loadRoom(id, pos) {
     room.enemies.push(makeEnemy('queen', 512, 300, 'queen'));
   }
   if (id === 'terraco' && !flags.raul_done) {
-    room.enemies.push(makeEnemy('raul', 400, 170, 'raul'));
+    var raul = makeEnemy('raul', 400, 170, 'raul');
+    if (flags.raul_transformed) {
+      applyRaulMonster(raul, true);
+      flags.raul_fight = true;
+    }
+    room.enemies.push(raul);
   }
 
   if (!baseCache[id]) baseCache[id] = Art.buildBase(room);
@@ -227,7 +258,15 @@ function loadRoom(id, pos) {
 }
 
 function onEnterRoom(id) {
-  if (id === 'delegacia' && !flags.seen_delegacia) {
+  if (id === 'hospital' && !flags.seen_hospital) {
+    flags.seen_hospital = true;
+    setObjective(LORE.objectives.hospital);
+    dialogueStart(LORE.dialogue.hospital);
+  } else if (id === 'tunel' && !flags.seen_tunel) {
+    flags.seen_tunel = true;
+    setObjective(LORE.objectives.tunnel);
+    dialogueStart(LORE.dialogue.tunnel);
+  } else if (id === 'delegacia' && !flags.seen_delegacia) {
     flags.seen_delegacia = true;
     setObjective(LORE.objectives.delegacia);
     dialogueStart(LORE.dialogue.delegacia);
@@ -251,6 +290,14 @@ function onEnterRoom(id) {
   } else if (id === 'galpao' && !flags.seen_galpao) {
     flags.seen_galpao = true;
     dialogueStart(LORE.dialogue.galpao);
+  } else if (id === 'arquivo' && !flags.seen_arquivo) {
+    flags.seen_arquivo = true;
+    showToast('OBJETIVO OPCIONAL: RELATÓRIO 0471');
+    dialogueStart(LORE.dialogue.arquivo);
+  } else if (id === 'estacao' && !flags.seen_estacao) {
+    flags.seen_estacao = true;
+    setObjective(flags.pump_on ? LORE.objectives.lab : LORE.objectives.purga);
+    dialogueStart(LORE.dialogue.estacao);
   } else if (id === 'terraco' && !flags.raul_intro) {
     flags.raul_intro = true;
     dialogueStart(LORE.dialogue.raul, function () {
@@ -446,24 +493,35 @@ function hurtEnemy(e, dmg, vx, vy) {
   if (e.hp <= 0) killEnemy(e);
 }
 
-function maybeTransformRaul(e) {
-  flags.raul_transformed = true;
-  flags.raul_fight = false;
+function applyRaulMonster(e, silent) {
   e.form = 'monster';
-  e.maxhp = 1600;
-  e.hp = 800;
+  e.transformed = true;
+  e.transforming = false;
+  e.maxhp = 900;
+  e.hp = 900;
   e.hw = 12;
   e.hh = 12;
   e.speed = 66;
   e.dmg = 24;
   e.reach = 23;
-  e.flash = 0.5;
-  e.atkCd = 0.8;
-  e.acidCd = 2.2;
+  if (!silent) {
+    e.flash = 0.5;
+    e.atkCd = 0.8;
+    e.acidCd = 2.2;
+  }
+}
+
+function maybeTransformRaul(e) {
+  if (flags.raul_transformed) return;
+  flags.raul_transformed = true;
+  flags.raul_fight = false;
+  applyRaulMonster(e, false);
   Sfx.mutate();
   bloodBurst(e.x, e.y, 18, '#784078');
   addBlood(e.x, e.y, 16);
   shake = Math.max(shake, 9);
+  setObjective(LORE.objectives.raul_monster);
+  showToast('RAUL ESTÁ MUDANDO...');
   dialogueStart(LORE.dialogue.raul_transform, function () {
     flags.raul_fight = true;
   });
@@ -532,11 +590,16 @@ function defeatRaul(e) {
   e.dead = true;
   e.kneeling = true;
   e.deadT = 0;
+  e.form = 'human';
+  e.transformed = false;
   flags.raul_done = true;
   flags.raul_fight = false;
+  flags.raul_transformed = false;
   ebullets.length = 0;
   bullets.length = 0;
   Sfx.splat();
+  Sfx.revert();
+  bloodBurst(e.x, e.y, 8, '#784078');
   addBlood(e.x, e.y, 14);
   shake = 6;
   setObjective(LORE.objectives.final);
@@ -724,6 +787,70 @@ function spawnTicks(e) {
   Sfx.growl();
 }
 
+function spitterSpit(e) {
+  Sfx.spit();
+  var shots = e.hp < e.maxhp * 0.45 ? 3 : 2;
+  for (var i = 0; i < shots; i++) {
+    var a = e.aim + (i - (shots - 1) / 2) * 0.15;
+    ebullets.push({
+      x: e.x + Math.cos(a) * 11, y: e.y - 2 + Math.sin(a) * 11,
+      vx: Math.cos(a) * 168, vy: Math.sin(a) * 168,
+      r: 4.2, life: 2.6, dmg: e.dmg, kind: 'bile'
+    });
+  }
+}
+
+function updateSpitter(e, dt) {
+  e.atkCd = Math.max(0, e.atkCd - dt);
+  e.acidCd = Math.max(0, e.acidCd - dt);
+  var d = dist(e.x, e.y, player.x, player.y);
+
+  if (!e.awake) {
+    if (d < 360) {
+      e.awake = true;
+      e.acidCd = rand(1.1, 2.0);
+      Sfx.spitCharge();
+    } else return;
+  }
+  if (e.stun > 0) return;
+
+  if (e.atkWind > 0) {
+    e.atkWind -= dt;
+    if (e.atkWind <= 0) {
+      e.atkWind = 0;
+      spitterSpit(e);
+    }
+    return;
+  }
+
+  /* mantém distância: recua, aproxima ou contorna */
+  if (d < 118) {
+    var away = e.aim + Math.PI;
+    moveWithCollision(e, Math.cos(away) * e.speed * 0.95 * dt,
+      Math.sin(away) * e.speed * 0.95 * dt);
+  } else if (d > 255) {
+    moveWithCollision(e, Math.cos(e.aim) * e.speed * dt,
+      Math.sin(e.aim) * e.speed * dt);
+  } else {
+    var side = e.seed > 3.14 ? 1 : -1;
+    var strafe = e.aim + side * Math.PI / 2;
+    moveWithCollision(e, Math.cos(strafe) * e.speed * 0.42 * dt,
+      Math.sin(strafe) * e.speed * 0.42 * dt);
+  }
+
+  if (e.acidCd <= 0 && d < 320) {
+    e.atkWind = e.windup;
+    e.acidCd = rand(2.4, 3.5);
+    Sfx.spitCharge();
+    return;
+  }
+
+  if (d < e.reach && e.touchCd <= 0) {
+    damagePlayer(e.dmg, e.x, e.y);
+    e.touchCd = 1.2;
+  }
+}
+
 function queenAcid(e) {
   Sfx.acid();
   for (var i = -1; i <= 1; i++) {
@@ -782,6 +909,7 @@ function raulSpit(e) {
 
 function updateRaul(e, dt) {
   if (!flags.raul_fight) return;
+  var monster = e.form === 'monster';
   var d = dist(e.x, e.y, player.x, player.y);
   e.atkCd = Math.max(0, e.atkCd - dt);
   e.touchCd = Math.max(0, e.touchCd - dt);
@@ -789,17 +917,18 @@ function updateRaul(e, dt) {
 
   if (e.dash > 0) {
     e.dash -= dt;
-    moveWithCollision(e, Math.cos(e.dashDir) * 240 * dt, Math.sin(e.dashDir) * 240 * dt);
+    moveWithCollision(e, Math.cos(e.dashDir) * (monster ? 300 : 240) * dt,
+      Math.sin(e.dashDir) * (monster ? 300 : 240) * dt);
     if (d < e.reach + 5 && e.touchCd <= 0) {
-      damagePlayer(18, e.x, e.y);
-      e.touchCd = 0.8;
+      damagePlayer(monster ? 24 : 18, e.x, e.y);
+      e.touchCd = monster ? 0.65 : 0.8;
     }
     return;
   }
   if (e.wind > 0) {
     e.wind -= dt;
     if (e.wind <= 0) {
-      e.dash = 0.32;
+      e.dash = monster ? 0.4 : 0.32;
       e.dashDir = e.aim;
       Sfx.roar();
     }
@@ -810,15 +939,15 @@ function updateRaul(e, dt) {
   else if (d < 28) moveWithCollision(e, -Math.cos(e.aim) * e.speed * 0.5 * dt, -Math.sin(e.aim) * e.speed * 0.5 * dt);
 
   if (d < e.reach + 2 && e.touchCd <= 0) {
-    damagePlayer(14, e.x, e.y);
-    e.touchCd = 0.9;
+    damagePlayer(monster ? 20 : 14, e.x, e.y);
+    e.touchCd = monster ? 0.75 : 0.9;
   }
-  if (e.atkCd <= 0 && d < 230) {
-    e.wind = 0.45;
-    e.atkCd = 2.4;
+  if (e.atkCd <= 0 && d < 240) {
+    e.wind = monster ? 0.34 : 0.45;
+    e.atkCd = monster ? 1.9 : 2.4;
   }
   if (e.acidCd <= 0) {
-    e.acidCd = 4.5;
+    e.acidCd = monster ? 3.2 : 4.5;
     raulSpit(e);
   }
 }
@@ -842,6 +971,7 @@ function updateEnemies(dt) {
 
     if (e.type === 'queen') { updateQueen(e, dt); continue; }
     if (e.type === 'raul') { updateRaul(e, dt); continue; }
+    if (e.type === 'spitter') { updateSpitter(e, dt); separate(e); continue; }
 
     updateBasicEnemy(e, dt);
     separate(e);
@@ -898,7 +1028,7 @@ function updateEbullets(dt) {
       continue;
     }
     if (dist(b.x, b.y, player.x, player.y) < 9) {
-      damagePlayer(11, b.x, b.y);
+      damagePlayer(b.dmg || 11, b.x, b.y);
       acidSplash(b.x, b.y);
       ebullets.splice(i, 1);
     }
@@ -906,6 +1036,15 @@ function updateEbullets(dt) {
 }
 
 /* ---------------- interação ---------------- */
+
+function doorLocked(d) {
+  return !!((d.lock && !flags[d.lock]) || (d.lock2 && !flags[d.lock2]));
+}
+
+function doorLockMsg(d) {
+  if (!doorLocked(d)) return '';
+  return d.lockMsg || 'Trancada.';
+}
 
 function findNearest() {
   if (!room) return null;
@@ -916,7 +1055,7 @@ function findNearest() {
     dd = dist(player.x, player.y, d.ix, d.iy);
     if (dd < 34 && dd < bd) {
       bd = dd;
-      var locked = d.lock && !flags[d.lock];
+      var locked = doorLocked(d);
       best = { kind: 'door', obj: d, label: locked ? (d.label + ' — trancada') : d.label };
     }
   }
@@ -943,7 +1082,13 @@ function findNearest() {
     dd = dist(player.x, player.y, ic.x, ic.y);
     if (dd < 31 && dd < bd) {
       bd = dd;
-      best = { kind: 'int', obj: ic, label: ic.label };
+      var icLabel = ic.label;
+      if (ic.t === 'mount') {
+        icLabel = flags.mount
+          ? 'Carvão — R para montar/desmontar'
+          : 'Acalmar o gato mutante';
+      }
+      best = { kind: 'int', obj: ic, label: icLabel };
     }
   }
   for (i = 0; i < room.breakables.length; i++) {
@@ -970,21 +1115,42 @@ function doInteract() {
 }
 
 function useDoor(d) {
-  if (d.lock && !flags[d.lock]) {
+  if (doorLocked(d)) {
     Sfx.locked();
-    showToast(d.lockMsg || 'Trancada.');
+    showToast(doorLockMsg(d));
     return;
   }
   var target = ROOMS[d.to];
   if (!target) return;
 
-  var arrive = null;
+  var targetDoor = null;
   for (var i = 0; i < (target.doors || []).length; i++) {
-    if (target.doors[i].id === d.toDoor) arrive = target.doors[i].arrive;
+    if (target.doors[i].id === d.toDoor) {
+      targetDoor = target.doors[i];
+      break;
+    }
   }
-  if (!arrive) arrive = target.spawn || { x: target.w / 2, y: target.h / 2 };
+  if (!targetDoor) {
+    showToast('Porta sem retorno configurado.');
+    return;
+  }
+
+  var arrive = getDoorArrival(target, targetDoor);
 
   transitionTo(d.to, arrive);
+}
+
+function getDoorArrival(target, d) {
+  var x = d.ix, y = d.iy;
+  var offset = 26;
+  if (d.w > d.h) {
+    y = d.y < target.h / 2 ? d.iy + offset : d.iy - offset;
+  } else {
+    x = d.x < target.w / 2 ? d.ix + offset : d.ix - offset;
+  }
+  x = clamp(x, 24, target.w - 24);
+  y = clamp(y, 24, target.h - 24);
+  return { x: x, y: y };
 }
 
 function transitionTo(id, pos) {
@@ -999,6 +1165,32 @@ function transitionTo(id, pos) {
 }
 
 function useInteract(ic) {
+  if (ic.t === 'mount') {
+    if (!flags.mount) {
+      flags.mount = true;
+      setMounted(true, true);
+      Sfx.mount();
+      showToast('CARVÃO — MONTARIA ADQUIRIDA');
+      dialogueStart(LORE.dialogue.mount);
+      return;
+    }
+    toggleMount();
+    return;
+  }
+
+  if (ic.t === 'radio') {
+    if (flags.hospital_radio) {
+      showToast('O canal 6 já está gravado.');
+      return;
+    }
+    flags.hospital_radio = true;
+    Sfx.key();
+    showToast('SINAL REGISTRADO: PORTAO M-4 LIBERADO');
+    setObjective(LORE.objectives.tunnel);
+    openDoc('hospital_radio', 'play');
+    return;
+  }
+
   if (ic.t === 'keypad') {
     if (flags.locker_open) { showToast('O armário está vazio.'); return; }
     keypadOpen();
@@ -1053,6 +1245,18 @@ function useInteract(ic) {
     Sfx.inject();
     setObjective(LORE.objectives.terraco);
     showToast('SORO R-7 SINTETIZADO — UMA DOSE');
+    return;
+  }
+
+  if (ic.t === 'pump') {
+    if (flags.pump_on) { showToast('A bomba já está em purga.'); return; }
+    flags.pump_on = true;
+    Sfx.alarm();
+    Sfx.door();
+    shake = Math.max(shake, 5);
+    showToast('BOMBA DE PURGA ATIVADA');
+    setObjective(LORE.objectives.lab);
+    dialogueStart(LORE.dialogue.pump);
     return;
   }
 
@@ -1133,7 +1337,9 @@ function saveGame() {
     persistMutatedEnemies();
     var data = {
       v: 1, roomId: roomId, x: player.x, y: player.y, hp: player.hp,
-      flags: flags, inv: inv, docs: docs, objective: objective, world: world
+      mounted: !!player.mounted,
+      flags: flags, inv: inv, docs: docs, objective: objective, world: world,
+      visitedRooms: visitedRooms
     };
     localStorage.setItem('thayla_save', JSON.stringify(data));
     saveExists = true;
@@ -1168,10 +1374,12 @@ function loadGame() {
     flags = data.flags || {};
     inv = data.inv || { ammo9: 12, shell: 0, herb: 0, weapon: 'gun', shotgun: false };
     docs = data.docs || {};
+    visitedRooms = data.visitedRooms || {};
     pauseUI = null;
     player.hp = data.hp || 100;
     objective = data.objective || LORE.objectives.start;
     player.dead = false;
+    setMounted(!!data.mounted && !!flags.mount, true);
 
     world = data.world || {};
     baseCache = {};
@@ -1189,6 +1397,10 @@ function loadGame() {
    ========================================================= */
 
 function startNewGame() {
+  if (typeof beginOpening === 'function') {
+    beginOpening();
+    return;
+  }
   if (tutorialSupported() && !tutorialWasDone()) {
     beginTutorial('new');
     return;
@@ -1200,6 +1412,7 @@ function newGame() {
   flags = {};
   world = {};
   docs = {};
+  visitedRooms = {};
   pauseUI = null;
   baseCache = {};
   inv = { ammo9: 12, shell: 0, herb: 0, weapon: 'gun', shotgun: false };
@@ -1207,12 +1420,14 @@ function newGame() {
   player.dead = false;
   player.inv = 0;
   player.hurt = 0;
+  setMounted(false, true);
   objective = LORE.objectives.start;
   state = 'play';
   loadRoom('rua', { x: 110, y: 340 });
   fadeA = 1;
-  dialogueStart(LORE.intro);
   Sfx.init();
+  Sfx.setRain(1);
+  showToast('ENCONTRE O DR. RAUL TICKMANN');
 }
 
 function retry() {
@@ -1223,6 +1438,14 @@ function retry() {
   player.hurt = 0;
   bullets.length = 0;
   ebullets.length = 0;
+  if (roomId === 'terraco' && !flags.raul_done) {
+    flags.raul_intro = false;
+    flags.raul_fight = false;
+    flags.raul_transformed = false;
+    inv.ammo9 = Math.max(inv.ammo9, 36);
+    inv.shell = Math.max(inv.shell, 10);
+    inv.herb = Math.max(inv.herb, 2);
+  }
   loadRoom(roomId, lastEntry || null);
   fadeA = 1;
 }
@@ -1247,11 +1470,23 @@ function showFinalChoice() {
     {
       label: 'Aplicar o Soro R-7', disabled: !flags.cure,
       note: flags.cure ? '' : 'Você não sintetizou o soro.',
-      action: function () { showEnding('cure'); }
+      action: chooseCure
     },
     { label: 'Atirar em Raul', action: function () { showEnding('shoot'); } },
     { label: 'Deixar e ir embora', action: function () { showEnding('leave'); } }
   ]);
+}
+
+function chooseCure() {
+  Sfx.inject();
+  dialogueStart([
+    { who: 'THAYLA', text: 'Raul. Olha para mim. Vai doer, mas eu estou aqui.' },
+    { who: 'RAUL', text: 'Eu... eu ainda consigo ouvir você.' },
+    { who: 'THAYLA', text: 'Então segura. Onze segundos. Só isso.' }
+  ], function () {
+    Sfx.heal();
+    showEnding('cure');
+  });
 }
 
 function updatePlay(dt) {
@@ -1282,15 +1517,19 @@ function updatePlay(dt) {
   if (Input.hit('Space') && p.dodgeCd <= 0) {
     var dx = len > 0 ? mx : Math.cos(p.aim);
     var dy = len > 0 ? my : Math.sin(p.aim);
-    p.dodge = 0.17;
-    p.dodgeCd = 0.8;
+    var leaping = p.mounted;
+    p.dodge = leaping ? 0.26 : 0.17;
+    p.dodgeCd = leaping ? 1.15 : 0.8;
     p.dodgeX = dx;
     p.dodgeY = dy;
-    Sfx.knife();
-    for (i = 0; i < 4; i++) {
+    p.pounce = leaping;
+    p.pounceHits = leaping ? {} : null;
+    if (leaping) Sfx.pounce(); else Sfx.knife();
+    for (i = 0; i < (leaping ? 8 : 4); i++) {
       parts.push({
         x: p.x, y: p.y + 3, vx: -dx * rand(10, 45), vy: -dy * rand(10, 45),
-        life: 0.3, max: 0.3, r: rand(1, 2), c: '#5a6a7a', grav: 0, shape: 'dot'
+        life: 0.3, max: 0.3, r: rand(1, 2),
+        c: leaping ? '#7a6a52' : '#5a6a7a', grav: 0, shape: 'dot'
       });
     }
   }
@@ -1299,25 +1538,47 @@ function updatePlay(dt) {
   if (p.dodge > 0) {
     p.dodge -= dt;
     p.moving = true;
-    p.walkT += dt * 1.7;
-    moveWithCollision(p, p.dodgeX * 230 * dt, p.dodgeY * 230 * dt);
+    p.walkT += dt * (p.mounted ? 2.2 : 1.7);
+    var dashSpeed = p.mounted ? 330 : 230;
+    moveWithCollision(p, p.dodgeX * dashSpeed * dt, p.dodgeY * dashSpeed * dt);
+    if (p.mounted && p.pounce) {
+      for (i = 0; i < room.enemies.length; i++) {
+        var pe = room.enemies[i];
+        if (pe.dead) continue;
+        var key = pe.uid || ('i' + i);
+        if (p.pounceHits[key]) continue;
+        if (dist(p.x, p.y, pe.x, pe.y) < 21 + pe.hw) {
+          p.pounceHits[key] = 1;
+          hurtEnemy(pe, 58, p.dodgeX, p.dodgeY);
+          shake = Math.max(shake, 4);
+          Sfx.hit();
+        }
+      }
+    }
   } else if (len > 0) {
     p.moving = true;
-    p.walkT += dt;
-    moveWithCollision(p, mx * p.speed * dt, my * p.speed * dt);
+    p.walkT += dt * (p.mounted ? 1.35 : 1);
+    var moveSpeed = p.speed * (p.mounted ? 1.55 : 1);
+    moveWithCollision(p, mx * moveSpeed * dt, my * moveSpeed * dt);
   } else {
     p.moving = false;
   }
 
   if (p.moving && p.footstepCd <= 0 && dist(p.x, p.y, oldX, oldY) > 0.1) {
-    Sfx.footstep();
-    p.footstepCd = p.dodge > 0 ? 0.22 : rand(0.3, 0.4);
+    if (p.mounted) {
+      Sfx.mountStep();
+      p.footstepCd = rand(0.2, 0.28);
+    } else {
+      Sfx.footstep();
+      p.footstepCd = p.dodge > 0 ? 0.22 : rand(0.3, 0.4);
+    }
   }
 
   if (Input.mouse.down) shoot();
   if (Input.hit('KeyF')) melee();
 
   if (Input.hit('Tab') || Input.hit('KeyI')) { openInventory(); return; }
+  if (Input.hit('KeyM')) { openMap(); return; }
   if (Input.hit('Escape')) { openInventory(); return; }
   if (Input.hit('KeyE')) doInteract();
   if (Input.hit('KeyH')) useHerb();
@@ -1326,6 +1587,7 @@ function updatePlay(dt) {
     Sfx.ui();
     showToast(WEAPONS[inv.weapon].name.toUpperCase());
   }
+  if (Input.hit('KeyR') && flags.mount) toggleMount();
 
   updateEnemies(dt);
   updateBullets(dt);
@@ -1385,11 +1647,6 @@ function update(dt) {
     if (toastMsg.t <= 0) toastMsg = null;
   }
 
-  if (Input.hit('KeyM')) {
-    var mm = Sfx.toggleMute();
-    showToast(mm ? 'SOM DESLIGADO' : 'SOM LIGADO');
-  }
-
   updateParticles(dt);
   updateRain(dt);
   updateCamera(dt);
@@ -1397,6 +1654,7 @@ function update(dt) {
 
   switch (state) {
     case 'title': updateTitle(dt); break;
+    case 'opening': updateOpening(dt); break;
     case 'tutorial': updateTutorial(dt); break;
     case 'play':
       if (Input.hit('Escape')) openPauseMenu();
@@ -1406,6 +1664,7 @@ function update(dt) {
     case 'dialogue': updateDialogue(dt); break;
     case 'doc': updateDoc(dt); break;
     case 'inv': updateInv(dt); break;
+    case 'map': updateMap(dt); break;
     case 'keypad': updateKeypad(dt); break;
     case 'choice': updateChoice(dt); break;
     case 'dead': updateDead(dt); break;

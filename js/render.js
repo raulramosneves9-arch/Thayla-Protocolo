@@ -60,8 +60,10 @@ function render() {
   g.fillStyle = '#04060a';
   g.fillRect(0, 0, VIEW_W, VIEW_H);
 
-  if (state === 'title' || state === 'tutorial') {
-    drawTitleGame(g, state === 'tutorial');
+  if (state === 'title') {
+    drawTitleGame(g, false);
+  } else if (state === 'tutorial' || state === 'opening') {
+    drawTitleGame(g, true);
   } else if (state === 'ending') {
     g.fillStyle = '#04060a';
     g.fillRect(0, 0, VIEW_W, VIEW_H);
@@ -94,6 +96,7 @@ function drawScene(g) {
   drawDoorFrames(g);
   drawNotes(g);
   drawItems(g);
+  drawMountCat(g);
   drawEnemies(g);
   drawPlayerLayer(g);
   drawBullets(g);
@@ -139,7 +142,7 @@ function drawDoorFrames(g) {
   for (var i = 0; i < room.doors.length; i++) {
     var d = room.doors[i];
     if (d.noFrame) continue;
-    var locked = d.lock && !flags[d.lock];
+    var locked = doorLocked(d);
     var near = nearest && nearest.kind === 'door' && nearest.obj === d;
 
     fillRect(g, d.x, d.y, d.w, d.h, '#0a0d11');
@@ -237,6 +240,17 @@ function drawNotes(g) {
   }
 }
 
+function drawMountCat(g) {
+  if (!room || room.id !== 'beco' || flags.mount) return;
+  var mx = 620, my = 405;
+  Art.drawCatIdle(g, mx, my, tGlobal);
+  if (nearest && nearest.kind === 'int' && nearest.obj && nearest.obj.t === 'mount') {
+    g.globalAlpha = 0.16 + 0.1 * Math.sin(tGlobal * 5);
+    fillEllipse(g, mx, my - 2, 26, 13, '#c8e08a');
+    g.globalAlpha = 1;
+  }
+}
+
 function drawEnemies(g) {
   if (!room.enemies) return;
   for (var i = 0; i < room.enemies.length; i++) {
@@ -250,25 +264,25 @@ function drawEnemies(g) {
         Art.drawRaul(g, e, tGlobal, true);
         continue;
       }
-      g.globalAlpha = 0.55;
-      fillEllipse(g, e.x, e.y + 4, e.hw * 1.5, e.hh * 0.7, '#2a1010');
-      fillEllipse(g, e.x - 2, e.y + 2, e.hw * 0.8, e.hh * 0.5, '#3d2a24');
-      g.globalAlpha = 1;
+      Art.drawCorpse(g, e, tGlobal);
       continue;
     }
 
     if (e.type === 'walker') Art.drawZombie(g, e, tGlobal);
     else if (e.type === 'crawler') Art.drawCrawler(g, e, tGlobal);
     else if (e.type === 'tick') Art.drawTick(g, e, tGlobal);
+    else if (e.type === 'spitter') Art.drawSpitter(g, e, tGlobal);
     else if (e.type === 'queen') Art.drawQueen(g, e, tGlobal);
     else if (e.type === 'brute') Art.drawBrute(g, e, tGlobal);
     else if (e.type === 'raul') Art.drawRaul(g, e, tGlobal, false);
 
     /* telegrafia de ataque */
     if (e.atkWind > 0 || e.wind > 0) {
+      var teleC = e.type === 'spitter' ? '#c8f06a' : '#ff8a6a';
+      var teleR = e.hw + 6 + (e.type === 'spitter' ? 2 + Math.sin(tGlobal * 30) * 1.5 : 0);
       g.globalAlpha = 0.5 + 0.4 * Math.sin(tGlobal * 30);
-      g.strokeStyle = '#ff8a6a'; g.lineWidth = 1;
-      g.beginPath(); g.arc(e.x, e.y, e.hw + 6, 0, TAU); g.stroke();
+      g.strokeStyle = teleC; g.lineWidth = 1;
+      g.beginPath(); g.arc(e.x, e.y, teleR, 0, TAU); g.stroke();
       g.globalAlpha = 1;
     }
 
@@ -279,6 +293,7 @@ function drawEnemies(g) {
         fillRect(g, bx - 1, by - 1, bw + 2, 5, 'rgba(0,0,0,0.7)');
         fillRect(g, bx, by, bw * clamp(e.hp / e.maxhp, 0, 1), 3, '#b03a3a');
         fillRect(g, bx, by, bw * clamp(e.hp / e.maxhp, 0, 1), 1, '#e06a5a');
+        if (e.type === 'raul') text(g, e.form === 'monster' ? 'RAUL — MUTANTE' : 'RAUL', bx + bw / 2, by - 4, 5.2, '#d8b060', 'center', true);
       }
     }
   }
@@ -286,7 +301,8 @@ function drawEnemies(g) {
 
 function drawPlayerLayer(g) {
   if (!player || player.dead) return;
-  Art.drawThayla(g, player, tGlobal, { aiming: true });
+  if (player.mounted) Art.drawMount(g, player, tGlobal);
+  else Art.drawThayla(g, player, tGlobal, { aiming: true });
 }
 
 function drawBullets(g) {
@@ -302,11 +318,12 @@ function drawBullets(g) {
   }
   for (var j = 0; j < ebullets.length; j++) {
     var e = ebullets[j];
+    var bile = e.kind === 'bile';
     g.globalAlpha = 0.35;
-    fillCircle(g, e.x, e.y, e.r + 2.5, '#7fe08a');
+    fillCircle(g, e.x, e.y, e.r + 2.5, bile ? '#d8f060' : '#7fe08a');
     g.globalAlpha = 1;
-    fillCircle(g, e.x, e.y, e.r, '#a8f0a0');
-    fillCircle(g, e.x - 1, e.y - 1, e.r * 0.5, '#e0ffe0');
+    fillCircle(g, e.x, e.y, e.r, bile ? '#f2ffa8' : '#a8f0a0');
+    fillCircle(g, e.x - 1, e.y - 1, e.r * 0.5, bile ? '#fbffe0' : '#e0ffe0');
   }
 }
 

@@ -4,8 +4,10 @@
 
 var titleMenu = 0;
 var invRects = [], keypadRects = [], choiceRects = [], invCloseRect = null, invPanel = null;
-var docCloseRect = null, pauseRects = [];
+var docCloseRect = null, pauseRects = [], mapCloseRect = null, mapNodeRects = [];
+var mapSelected = null;
 var dlg = null, doc = null, keypadUI = null, choiceUI = null, ending = null;
+var opening = null;
 var pauseUI = null;
 
 /* ---------- utilidades de UI ---------- */
@@ -97,11 +99,19 @@ function drawHUD(g) {
   textShadow(g, String(inv[w.ammo]), 468, 257, 14, inv[w.ammo] > 0 ? '#e8e0c8' : '#a05050', 'right', true);
   if (inv.shotgun) textShadow(g, '[Q]', 400, 257, 6, '#4a6376', 'right');
 
+  textShadow(g, '[M] MAPA', 394, 24, 6.2, '#55758a', 'right');
+
   /* ervas */
   g.fillStyle = '#3f8a4a';
   fillCircle(g, 148, 251, 3.2, '#4f9a5a');
   fillCircle(g, 146, 249, 2, '#7ad07a');
   textShadow(g, 'x' + inv.herb, 155, 254, 7, '#9ec4a4');
+
+  /* montaria */
+  if (flags.mount) {
+    textShadow(g, player.mounted ? '[R] MONTADO' : '[R] MONTAR', 186, 254, 6.2,
+      player.mounted ? '#b8d878' : '#6f8a7a');
+  }
 
   /* nome da sala */
   if (roomNameT > 0) {
@@ -440,6 +450,297 @@ function drawInventory(g) {
 }
 
 /* =========================================================
+   MAPA
+   ========================================================= */
+
+/* Layout fixo: superfície no topo, subsolo embaixo e ala Umbrella à direita.
+   Manter os nós aqui evita que o desenho e as rotas saiam de sincronia. */
+var MAP_NODES = {
+  rua:         { x: 0.30, y: 0.44, label: 'RUA XV', side: 'below' },
+  delegacia:   { x: 0.30, y: 0.22, label: 'DELEGACIA', side: 'right' },
+  arquivo:     { x: 0.30, y: 0.05, label: 'ARQUIVO', side: 'right' },
+  hospital:    { x: 0.08, y: 0.22, label: 'HOSPITAL', side: 'above' },
+  farmacia:    { x: 0.52, y: 0.22, label: 'FARMÁCIA', side: 'left' },
+  praca:       { x: 0.52, y: 0.44, label: 'PRAÇA', side: 'below' },
+  beco:        { x: 0.74, y: 0.44, label: 'BECO', side: 'right' },
+  galpao:      { x: 0.74, y: 0.66, label: 'DEPÓSITO', side: 'left' },
+  tunel:       { x: 0.08, y: 0.80, label: 'TÚNEL M-4', side: 'right' },
+  esgoto:      { x: 0.42, y: 0.92, label: 'ESGOTO', side: 'left' },
+  estacao:     { x: 0.60, y: 0.80, label: 'ESTAÇÃO', side: 'below' },
+  laboratorio: { x: 0.84, y: 0.80, label: 'LABORATÓRIO', side: 'below' },
+  terraco:     { x: 0.84, y: 0.60, label: 'TERRAÇO', side: 'right' }
+};
+
+var MAP_ZONES = [
+  { x: 0, y: 0.02, w: 0.79, h: 0.52, fill: 'rgba(95,145,170,0.05)',
+    label: 'SUPERFÍCIE', tx: 0.01, ty: 0.085, align: 'left' },
+  { x: 0, y: 0.58, w: 0.99, h: 0.40, fill: 'rgba(70,105,130,0.075)',
+    label: 'SUBSOLO', tx: 0.01, ty: 0.64, align: 'left' },
+  { x: 0.80, y: 0.47, w: 0.20, h: 0.51, fill: 'rgba(190,95,65,0.06)',
+    label: 'UMBRELLA', tx: 0.985, ty: 0.525, align: 'right' }
+];
+
+/* Atalhos desenhados como curva pontilhada para não sumirem atrás da Praça. */
+var MAP_ARCS = { 'beco|rua': -62 };
+
+function mapAdjacent(id) {
+  if (!id || !roomId || id === roomId) return true;
+  var def = ROOMS[id];
+  if (def) {
+    for (var i = 0; i < (def.doors || []).length; i++) {
+      if (def.doors[i].to === roomId) return true;
+    }
+  }
+  var cur = ROOMS[roomId];
+  if (cur) {
+    for (var j = 0; j < (cur.doors || []).length; j++) {
+      if (cur.doors[j].to === id) return true;
+    }
+  }
+  return false;
+}
+
+function mapRoomStatus(id) {
+  if (!id) return '';
+  if (id === roomId) return 'VOCÊ ESTÁ AQUI';
+  if (visitedRooms[id]) return 'SETOR VISITADO';
+  if (mapAdjacent(id)) return 'SETOR CONECTADO';
+  return 'SETOR DESCONHECIDO';
+}
+
+function mapLabelAnchor(node, px, py) {
+  if (node.side === 'above') return { x: px, y: py - 8, align: 'center' };
+  if (node.side === 'right') return { x: px + 9, y: py + 2, align: 'left' };
+  if (node.side === 'left') return { x: px - 9, y: py + 2, align: 'right' };
+  return { x: px, y: py + 13, align: 'center' };
+}
+
+function drawMapLabel(g, str, px, py, size, color, align, bold) {
+  setFont(g, size, bold);
+  var tw = g.measureText(str).width;
+  var tx = align === 'center' ? px - tw / 2 : (align === 'right' ? px - tw : px);
+  g.fillStyle = 'rgba(5,9,14,0.82)';
+  g.fillRect(tx - 1.5, py - size - 0.5, tw + 3, size + 3);
+  text(g, str, px, py, size, color, align, bold);
+}
+
+function drawMapLock(g, x, y) {
+  fillCircle(g, x, y, 5.5, 'rgba(5,9,14,0.88)');
+  g.strokeStyle = 'rgba(205,92,74,0.95)';
+  g.lineWidth = 1;
+  g.beginPath();
+  g.arc(x, y - 1.4, 1.8, Math.PI, 0);
+  g.stroke();
+  g.fillStyle = 'rgba(205,92,74,0.95)';
+  g.fillRect(x - 2.4, y - 1.2, 4.8, 3.6);
+}
+
+function openMap() {
+  state = 'map';
+  mapSelected = roomId;
+  Sfx.ui();
+}
+
+function updateMap(dt) {
+  if (Input.hit('KeyM') || Input.hit('Escape') || Input.hit('Tab') || Input.hit('KeyI')) {
+    state = 'play';
+    Sfx.ui();
+    return;
+  }
+
+  var hover = null;
+  for (var i = 0; i < mapNodeRects.length; i++) {
+    var r = mapNodeRects[i];
+    if (Input.mouse.x >= r.x - 8 && Input.mouse.x <= r.x + r.w + 8 &&
+        Input.mouse.y >= r.y - 8 && Input.mouse.y <= r.y + r.h + 8) {
+      hover = r.id;
+      break;
+    }
+  }
+  if (hover) mapSelected = hover;
+
+  if (!Input.mouse.clicked) return;
+  if (mapCloseRect &&
+      Input.mouse.x >= mapCloseRect.x && Input.mouse.x <= mapCloseRect.x + mapCloseRect.w &&
+      Input.mouse.y >= mapCloseRect.y && Input.mouse.y <= mapCloseRect.y + mapCloseRect.h) {
+    state = 'play';
+    Sfx.ui();
+    return;
+  }
+  if (hover) {
+    mapSelected = hover;
+    Sfx.ui();
+  }
+}
+
+function drawMap(g) {
+  g.fillStyle = 'rgba(2,4,8,0.86)';
+  g.fillRect(0, 0, VIEW_W, VIEW_H);
+
+  var w = Math.min(452, VIEW_W - 20), h = Math.min(248, VIEW_H - 16);
+  var x = (VIEW_W - w) / 2, y = (VIEW_H - h) / 2;
+  var barY = y + h - 34;
+  var mx = x + 28, my = y + 30, mw = w - 56, mh = barY - 6 - my;
+
+  panelBox(g, x, y, w, h, 0.98);
+  mapCloseRect = { x: x + w - 32, y: y + 8, w: 20, h: 18 };
+
+  text(g, 'MAPA DE GUARANNAPUAVA', x + 16, y + 20, 9.5, '#dce8f2', 'left', true);
+  var seen = 0;
+  for (var s in MAP_NODES) if (visitedRooms[s]) seen++;
+  text(g, seen + '/' + Object.keys(MAP_NODES).length + ' SETORES',
+    x + w - 40, y + 20, 5.4, '#6f8da2', 'right');
+
+  fillRect(g, mapCloseRect.x, mapCloseRect.y, mapCloseRect.w, mapCloseRect.h, '#17232e');
+  strokeRect(g, mapCloseRect.x, mapCloseRect.y, mapCloseRect.w, mapCloseRect.h, 'rgba(120,150,175,0.5)');
+  text(g, 'X', mapCloseRect.x + mapCloseRect.w / 2, mapCloseRect.y + 13, 8, '#c8d8e0', 'center', true);
+
+  /* Zonas: superfície, subsolo e ala Umbrella. */
+  for (var z = 0; z < MAP_ZONES.length; z++) {
+    var zone = MAP_ZONES[z];
+    fillRect(g, mx + zone.x * mw, my + zone.y * mh, zone.w * mw, zone.h * mh, zone.fill);
+    text(g, zone.label, mx + zone.tx * mw, my + zone.ty * mh, 4.8,
+      'rgba(135,170,192,0.85)', zone.align, true);
+  }
+
+  g.save();
+  g.setLineDash([2, 4]);
+  g.strokeStyle = 'rgba(120,150,175,0.20)';
+  g.lineWidth = 1;
+  g.beginPath();
+  g.moveTo(mx - 4, my + mh * 0.56);
+  g.lineTo(mx + mw * 0.80, my + mh * 0.56);
+  g.stroke();
+  g.restore();
+
+  var ids = Object.keys(MAP_NODES);
+  var seenRoutes = {};
+  g.lineCap = 'round';
+  g.lineJoin = 'round';
+  for (var i = 0; i < ids.length; i++) {
+    var id = ids[i];
+    var def = ROOMS[id];
+    if (!def) continue;
+    for (var d = 0; d < (def.doors || []).length; d++) {
+      var door = def.doors[d];
+      var an = MAP_NODES[id], bn = MAP_NODES[door.to];
+      if (!bn) continue;
+      var routeKey = id < door.to ? id + '|' + door.to : door.to + '|' + id;
+      if (seenRoutes[routeKey]) continue;
+      seenRoutes[routeKey] = true;
+
+      var ax = mx + an.x * mw, ay = my + an.y * mh;
+      var bx = mx + bn.x * mw, by = my + bn.y * mh;
+      var known = !!visitedRooms[id] && !!visitedRooms[door.to];
+      if (!known && id !== roomId && door.to !== roomId) continue;
+
+      var locked = doorLocked(door);
+      var bow = (MAP_ARCS[routeKey] || 0) * (mh / 150);
+      var cx = 0, cy = 0;
+      if (bow) {
+        var dx = bx - ax, dy = by - ay, len = Math.sqrt(dx * dx + dy * dy) || 1;
+        cx = (ax + bx) / 2 - (dy / len) * bow;
+        cy = (ay + by) / 2 + (dx / len) * bow;
+      }
+
+      g.save();
+      g.setLineDash(locked ? [3, 2] : (bow ? [1, 3] : []));
+      g.strokeStyle = locked ? 'rgba(205,92,74,0.92)' :
+        (known ? 'rgba(150,199,219,0.84)' : 'rgba(125,174,196,0.40)');
+      g.lineWidth = known ? 2.1 : 1.5;
+      g.beginPath();
+      g.moveTo(ax, ay);
+      if (bow) g.quadraticCurveTo(cx, cy, bx, by);
+      else g.lineTo(bx, by);
+      g.stroke();
+      g.restore();
+
+      if (locked) {
+        drawMapLock(g,
+          bow ? (ax + 2 * cx + bx) / 4 : (ax + bx) / 2,
+          bow ? (ay + 2 * cy + by) / 4 : (ay + by) / 2);
+      }
+    }
+  }
+
+  mapNodeRects = [];
+  for (var n = 0; n < ids.length; n++) {
+    var rid = ids[n];
+    var node = MAP_NODES[rid];
+    var px = mx + node.x * mw, py = my + node.y * mh;
+    var visited = !!visitedRooms[rid];
+    var current = rid === roomId;
+    if (!visited && !current && !mapAdjacent(rid)) continue;
+    var selected = mapSelected === rid;
+
+    if (current) {
+      g.strokeStyle = 'rgba(216,176,96,0.30)';
+      g.lineWidth = 1;
+      g.beginPath();
+      g.arc(px, py, 8 + Math.sin(tGlobal * 3) * 1.2, 0, TAU);
+      g.stroke();
+    } else if (selected) {
+      g.strokeStyle = 'rgba(216,176,96,0.75)';
+      g.lineWidth = 1.2;
+      g.beginPath();
+      g.arc(px, py, 8, 0, TAU);
+      g.stroke();
+    }
+
+    fillCircle(g, px, py, current ? 5.6 : 4,
+      current ? '#d8b060' : (visited ? '#8faabd' : '#1b262f'));
+    g.strokeStyle = current ? 'rgba(255,232,180,0.9)' :
+      (visited ? 'rgba(190,220,235,0.72)' : 'rgba(120,150,175,0.55)');
+    g.lineWidth = 1;
+    g.beginPath();
+    g.arc(px, py, current ? 7 : 5.2, 0, TAU);
+    g.stroke();
+    if (selected && !current) fillCircle(g, px, py, 1.5, '#d8b060');
+
+    var anchor = mapLabelAnchor(node, px, py);
+    drawMapLabel(g, visited ? node.label : '?', anchor.x, anchor.y, 5.4,
+      current ? '#e8dcc0' : (visited ? '#91aabd' : '#5d7b8f'), anchor.align, current);
+    mapNodeRects.push({ id: rid, x: px - 7, y: py - 7, w: 14, h: 14 });
+  }
+
+  /* Rodapé: sala selecionada, status e legenda. */
+  fillRect(g, x + 12, barY, w - 24, 1, 'rgba(120,150,175,0.22)');
+  var selName = mapSelected && ROOMS[mapSelected] ? ROOMS[mapSelected].name.toUpperCase() : '—';
+  text(g, selName, x + 16, barY + 13, 5.8, '#c8d8e0', 'left', true);
+  text(g, mapRoomStatus(mapSelected), x + w - 16, barY + 13, 5.0,
+    mapSelected === roomId ? '#d8b060' :
+      (visitedRooms[mapSelected] ? '#7e9aae' : '#5d7b8f'), 'right', true);
+
+  var ly = barY + 27;
+  var lx = x + 18;
+  fillCircle(g, lx, ly - 2, 2.3, '#d8b060');
+  text(g, 'VOCÊ', lx + 5, ly, 5.0, '#8fa5b5');
+  lx += 42;
+  g.strokeStyle = 'rgba(120,150,175,0.6)';
+  g.lineWidth = 1;
+  g.beginPath(); g.arc(lx, ly - 2, 2.3, 0, TAU); g.stroke();
+  text(g, '?', lx, ly - 0.5, 4.6, '#6f8da2', 'center');
+  text(g, 'NÃO MAPEADO', lx + 5, ly, 5.0, '#8fa5b5');
+  lx += 78;
+  g.save();
+  g.setLineDash([2, 2]);
+  g.strokeStyle = 'rgba(205,92,74,0.9)';
+  g.lineWidth = 1.4;
+  g.beginPath(); g.moveTo(lx - 6, ly - 2); g.lineTo(lx + 6, ly - 2); g.stroke();
+  g.restore();
+  text(g, 'TRANCADA', lx + 10, ly, 5.0, '#c88a7f');
+  lx += 54;
+  g.save();
+  g.setLineDash([1, 3]);
+  g.strokeStyle = 'rgba(150,199,219,0.8)';
+  g.lineWidth = 1.4;
+  g.beginPath(); g.moveTo(lx - 6, ly - 2); g.lineTo(lx + 6, ly - 2); g.stroke();
+  g.restore();
+  text(g, 'ATALHO', lx + 10, ly, 5.0, '#8faabd');
+  text(g, '[M/ESC] FECHAR', x + w - 16, ly, 5.0, '#55758a', 'right');
+}
+
+/* =========================================================
    TECLADO / COFRE
    ========================================================= */
 
@@ -624,62 +925,144 @@ function drawDead(g) {
   g.globalAlpha = 1;
 }
 
+function endingTotal(id) {
+  var data = LORE.endings[id];
+  return 1.6 + (data ? data.lines.length : 0) * 1.05 + 1.3;
+}
+
 function showEnding(id) {
   if (!LORE.endings[id]) return;
   ending = { id: id, t: 0 };
   state = 'ending';
   fadeA = 1;
-  Sfx.setRain(0.15);
+  Sfx.setRain(id === 'leave' ? 0.3 : 0.12);
   Sfx.ending(id);
 }
 
 function updateEnding(dt) {
+  if (!ending) return;
+  var total = endingTotal(ending.id);
   ending.t += dt;
+
   if (Input.anyHit(['Enter', 'Space', 'Escape', 'KeyE']) || Input.mouse.clicked) {
-    if (ending.t > 1.2) backToTitle();
+    if (ending.t < total) {
+      ending.t = total;
+      Sfx.ui();
+    } else {
+      backToTitle();
+    }
   }
+}
+
+function drawEndingArt(g, id, t) {
+  var cx = VIEW_W / 2, cy = 150;
+  g.save();
+  g.globalAlpha = 0.13 + 0.03 * Math.sin(t * 2);
+  if (id === 'cure') {
+    g.fillStyle = '#4fe0b0';
+    fillCircle(g, cx, cy, 78, 'rgba(40,180,140,0.18)');
+    g.translate(cx, cy);
+    g.rotate(-0.62);
+    fillRect(g, -8, -46, 16, 62, '#c8e0d8');
+    fillRect(g, -6, -52, 12, 12, '#dff4ec');
+    fillRect(g, -5, -60, 2.5, 12, '#b8d8d0');
+    fillRect(g, -2, -65, 6, 18, '#8fb0c8');
+    fillRect(g, -3, 16, 6, 40, '#9fb8b0');
+    fillRect(g, 1, 24, 18, 10, '#8dbbaa');
+    fillCircle(g, -1, -30, 3, '#9fe0c0');
+    g.rotate(0.62);
+  } else if (id === 'shoot') {
+    fillCircle(g, cx, cy, 84, 'rgba(190,40,30,0.14)');
+    g.translate(cx, cy);
+    g.strokeStyle = '#d06a5a';
+    g.lineWidth = 2;
+    g.beginPath(); g.arc(0, 0, 48, 0, TAU); g.stroke();
+    g.beginPath(); g.arc(0, 0, 20, 0, TAU); g.stroke();
+    g.beginPath();
+    g.moveTo(-62, 0); g.lineTo(-14, 0);
+    g.moveTo(14, 0); g.lineTo(62, 0);
+    g.moveTo(0, -62); g.lineTo(0, -14);
+    g.moveTo(0, 14); g.lineTo(0, 62);
+    g.stroke();
+    fillRect(g, -50, 26, 100, 12, '#7a2a24');
+    fillRect(g, 10, 38, 16, 26, '#5a1e1a');
+    g.globalAlpha = 0.10 * (0.6 + 0.4 * Math.sin(t * 9));
+    fillCircle(g, 44, 10, 26, '#ffb060');
+  } else {
+    fillCircle(g, cx - 60, cy, 64, 'rgba(80,120,150,0.15)');
+    g.translate(cx + 18, cy);
+    fillRect(g, -16, -86, 92, 150, 'rgba(10,20,30,0.45)');
+    fillRect(g, -22, -92, 10, 164, '#5c7182');
+    fillRect(g, -22, -92, 100, 8, '#5c7182');
+    g.fillStyle = '#9ab0c0';
+    g.globalAlpha = 0.18;
+    for (var r = 0; r < 22; r++) {
+      var rx = -140 + ((r * 31 + t * 90) % 260);
+      var ry = -80 + ((r * 17 + t * 140) % 130);
+      g.fillRect(rx, ry, 1, 7);
+    }
+    g.globalAlpha = 0.22;
+    fillEllipse(g, -46, 62, 8, 20, '#05080c');
+    fillEllipse(g, -46, 36, 5, 6, '#05080c');
+  }
+  g.restore();
+  g.globalAlpha = 1;
 }
 
 function drawEnding(g) {
   if (!ending) return;
   var data = LORE.endings[ending.id];
   if (!data) return;
+  var total = endingTotal(ending.id);
+  var done = ending.t >= total;
 
   g.fillStyle = '#04060a';
   g.fillRect(0, 0, VIEW_W, VIEW_H);
 
+  var warm = ending.id === 'cure';
+  var cold = ending.id === 'leave';
   var grd = g.createLinearGradient(0, 0, 0, VIEW_H);
-  grd.addColorStop(0, ending.id === 'cure' ? 'rgba(20,50,60,0.5)' : 'rgba(50,10,10,0.5)');
+  grd.addColorStop(0, warm ? 'rgba(18,58,54,0.62)'
+    : cold ? 'rgba(18,36,54,0.62)' : 'rgba(54,12,14,0.62)');
+  grd.addColorStop(0.55, warm ? 'rgba(8,20,24,0.25)'
+    : cold ? 'rgba(6,14,22,0.25)' : 'rgba(18,6,10,0.25)');
   grd.addColorStop(1, 'rgba(4,6,10,0)');
   g.fillStyle = grd;
   g.fillRect(0, 0, VIEW_W, VIEW_H);
 
-  g.globalAlpha = clamp(ending.t / 1.2, 0, 1);
-  spacedText(g, 'FINAL', VIEW_W / 2, 44, 7, '#5f8098', 3, 'center');
-  text(g, data.title, VIEW_W / 2, 72, 22,
-    ending.id === 'cure' ? '#9fe0c0' : '#d06a5a', 'center', true);
-  g.fillStyle = 'rgba(120,150,175,0.3)';
-  g.fillRect(VIEW_W / 2 - 70, 80, 140, 1);
+  drawEndingArt(g, ending.id, ending.t);
+
+  g.globalAlpha = clamp(ending.t / 1.1, 0, 1);
+  spacedText(g, 'FINAL', VIEW_W / 2, 34, 6.4, '#5f8098', 3, 'center');
+  text(g, data.title, VIEW_W / 2, 62, 21,
+    warm ? '#9fe0c0' : (ending.id === 'shoot' ? '#e07a62' : '#9ab8cc'), 'center', true);
+  g.fillStyle = 'rgba(120,150,175,0.28)';
+  g.fillRect(VIEW_W / 2 - 72, 70, 144, 1);
   g.globalAlpha = 1;
 
-  var startY = 102;
+  var startY = 94;
   for (var i = 0; i < data.lines.length; i++) {
-    var t0 = 1.0 + i * 0.85;
+    var t0 = 1.2 + i * 1.05;
     if (ending.t < t0) break;
-    var a = clamp((ending.t - t0) / 0.6, 0, 1);
+    var a = clamp((ending.t - t0) / 0.55, 0, 1);
     g.globalAlpha = a;
-    var lines = wrapLines(g, data.lines[i], 360, 7.4);
+    var lines = wrapLines(g, data.lines[i], 402, 7.2);
     for (var j = 0; j < lines.length; j++) {
-      text(g, lines[j], VIEW_W / 2, startY, 7.4, '#c8d8e2', 'center');
-      startY += 10.5;
+      text(g, lines[j], VIEW_W / 2, startY, 7.2, warm ? '#cfe8de' : '#c8d8e2', 'center');
+      startY += 10;
     }
     startY += 3;
     g.globalAlpha = 1;
+    if (startY > VIEW_H - 34) break;
   }
 
-  if (ending.t > 1.2 + data.lines.length * 0.85 + 0.8) {
-    g.globalAlpha = 0.4 + 0.4 * Math.sin(tGlobal * 4);
-    text(g, '[ENTER] VOLTAR AO MENU', VIEW_W / 2, VIEW_H - 16, 6.4, '#7f96a8', 'center');
+  if (done) {
+    g.globalAlpha = 0.42 + 0.42 * Math.sin(tGlobal * 4);
+    text(g, '[ENTER] VOLTAR AO MENU', VIEW_W / 2, VIEW_H - 13, 6.2, '#8aa4b8', 'center');
+    g.globalAlpha = 1;
+  } else {
+    g.globalAlpha = 0.3 + 0.2 * Math.sin(tGlobal * 3);
+    text(g, '[ENTER] ACELERAR', VIEW_W / 2, VIEW_H - 13, 5.6, '#587184', 'center');
     g.globalAlpha = 1;
   }
 }
@@ -774,7 +1157,7 @@ function drawTitleGame(g, bgOnly) {
   }
 
   outlinedText(g, 'WASD MOVER  ·  MOUSE MIRAR  ·  CLIQUE ATIRAR  ·  F FACA  ·  ESPAÇO ESQUIVA', VIEW_W / 2, VIEW_H - 26, 5.4, '#63809a', 'center');
-  outlinedText(g, 'E INTERAGIR  ·  TAB INVENTÁRIO  ·  H ERVA  ·  Q ARMA  ·  [M] SOM ' + (Sfx.isMuted() ? 'OFF' : 'ON'), VIEW_W / 2, VIEW_H - 14, 5.4, '#4f6a80', 'center');
+  outlinedText(g, 'E INTERAGIR  ·  TAB INVENTÁRIO  ·  H ERVA  ·  Q ARMA  ·  R MONTARIA  ·  [M] SOM ' + (Sfx.isMuted() ? 'OFF' : 'ON'), VIEW_W / 2, VIEW_H - 14, 5.4, '#4f6a80', 'center');
 }
 
 function titleOptions() {
@@ -815,6 +1198,371 @@ function updateTitle(dt) {
       }
     }
   }
+}
+
+/* =========================================================
+   ABERTURA CINEMATOGRÁFICA
+   ========================================================= */
+
+function beginOpening() {
+  var scenes = LORE.opening || [];
+  if (!scenes.length) { finishOpening(); return; }
+  opening = { i: 0, t: 0 };
+  state = 'opening';
+  toastMsg = null;
+  nearest = null;
+  fadeA = 1;
+  Sfx.init();
+  Sfx.setRain(0.18);
+}
+
+function finishOpening() {
+  opening = null;
+  Sfx.setRain(0.32);
+  if (typeof tutorialSupported === 'function' && tutorialSupported() && !tutorialWasDone()) {
+    beginTutorial('new');
+  } else {
+    newGame();
+  }
+}
+
+function advanceOpening() {
+  if (!opening) return;
+  var scenes = LORE.opening || [];
+  if (opening.i >= scenes.length - 1) { finishOpening(); return; }
+  opening.i++;
+  opening.t = 0;
+  Sfx.ui();
+}
+
+function updateOpening(dt) {
+  if (!opening) return;
+  opening.t += dt;
+  var scenes = LORE.opening || [];
+  var scene = scenes[opening.i];
+  if (!scene) { finishOpening(); return; }
+
+  if (Input.hit('Escape')) { finishOpening(); return; }
+  if (Input.anyHit(['Enter', 'Space']) || Input.mouse.clicked) { advanceOpening(); return; }
+
+  if (opening.t >= scene.dur) advanceOpening();
+}
+
+function drawOpeningArt(g, art, t, x, y, w, h) {
+  g.save();
+  g.beginPath();
+  g.rect(x, y, w, h);
+  g.clip();
+
+  var sky = g.createLinearGradient(0, y, 0, y + h);
+  if (art === 'serum') {
+    sky.addColorStop(0, '#071a18'); sky.addColorStop(1, '#020607');
+  } else if (art === 'hospital') {
+    g.strokeStyle = 'rgba(160,210,215,0.14)';
+    g.lineWidth = 1;
+    for (i = 0; i < 8; i++) {
+      fillRect(g, x + 30 + i * ((w - 70) / 7), y + 70, 34, 74, 'rgba(110,150,155,0.12)');
+      fillRect(g, x + 34 + i * ((w - 70) / 7), y + 120, 26, 8, '#090d11');
+    }
+    var pulse = 0.5 + 0.5 * Math.sin(t * 2.8);
+    g.fillStyle = 'rgba(115,220,180,' + (0.18 + pulse * 0.18) + ')';
+    g.fillRect(x + w / 2 - 1, y + 38, 2, h - 75);
+    text(g, 'HOSPITAL MUNICIPAL', x + w / 2, y + h - 36, 8, '#91c1c8', 'center');
+  } else if (art === 'tunnel') {
+    g.fillStyle = '#111916';
+    g.fillRect(x + 40, y + 42, w - 80, h - 84);
+    g.strokeStyle = '#26352f';
+    g.lineWidth = 8;
+    g.beginPath();
+    g.moveTo(x + 40, y + h - 42);
+    g.lineTo(x + w / 2, y + 72);
+    g.lineTo(x + w - 40, y + h - 42);
+    g.stroke();
+    g.strokeStyle = 'rgba(125,190,165,0.34)';
+    g.lineWidth = 2;
+    for (i = 0; i < 9; i++) {
+      var px = x + 70 + i * ((w - 140) / 8);
+      g.beginPath();
+      g.moveTo(px, y + h - 50);
+      g.lineTo(x + w / 2 + (px - x - w / 2) * 0.45, y + 72);
+      g.stroke();
+    }
+    g.globalAlpha = 0.25 + 0.2 * Math.sin(t * 3);
+    fillCircle(g, x + w / 2, y + h - 48, 46, '#4fb28c');
+    g.globalAlpha = 1;
+  } else if (art === 'lab') {
+    sky.addColorStop(0, '#101824'); sky.addColorStop(1, '#05080c');
+  } else if (art === 'hospital') {
+    sky.addColorStop(0, '#163039'); sky.addColorStop(1, '#05090c');
+  } else if (art === 'tunnel') {
+    sky.addColorStop(0, '#102320'); sky.addColorStop(1, '#020505');
+  } else if (art === 'thayla' || art === 'badge') {
+    sky.addColorStop(0, '#0a1824'); sky.addColorStop(1, '#05090e');
+  } else {
+    sky.addColorStop(0, '#071019'); sky.addColorStop(1, '#04070b');
+  }
+  g.fillStyle = sky;
+  g.fillRect(x, y, w, h);
+
+  var i, bw, bx, by;
+  if (art === 'city' || art === 'outbreak') {
+    /* lua */
+    g.globalAlpha = 0.5;
+    fillCircle(g, x + w - 70, y + 44, 16, '#c8d8e0');
+    fillCircle(g, x + w - 64, y + 40, 14, '#071019');
+    g.globalAlpha = 1;
+
+    /* skyline */
+    for (i = 0; i < 22; i++) {
+      bw = 20 + ((i * 37) % 44);
+      var bh = 34 + ((i * 53) % 82);
+      bx = x + i * (w / 20) - 12;
+      by = y + h - 18 - bh;
+      g.fillStyle = i % 3 === 0 ? '#05080d' : '#070b11';
+      g.fillRect(bx, by, bw, bh + 20);
+      for (var wy = by + 7; wy < y + h - 22; wy += 11) {
+        for (var wx = bx + 4; wx < bx + bw - 4; wx += 8) {
+          if ((i * 7 + wx + wy) % 11 === 0) {
+            g.fillStyle = (i + wy) % 3 === 0 ? 'rgba(220,170,100,0.38)' : 'rgba(120,190,215,0.25)';
+            g.fillRect(wx, wy, 2, 3);
+          }
+        }
+      }
+    }
+
+    if (art === 'outbreak') {
+      /* brilho vermelho do esgoto */
+      var red = g.createRadialGradient(x + w / 2, y + h - 10, 4, x + w / 2, y + h - 10, 180);
+      red.addColorStop(0, 'rgba(190,45,35,0.35)');
+      red.addColorStop(1, 'rgba(190,45,35,0)');
+      g.fillStyle = red;
+      g.fillRect(x, y, w, h);
+      /* silhuetas se levantando */
+      var sway = Math.sin(t * 1.4) * 2;
+      for (i = 0; i < 7; i++) {
+        var sx = x + 46 + i * (w - 92) / 6;
+        var sy = y + h - 28 - (i % 3) * 5;
+        g.fillStyle = '#030507';
+        fillEllipse(g, sx, sy, 7, 15, '#030507');
+        fillCircle(g, sx + sway, sy - 17, 5, '#030507');
+        g.strokeStyle = '#030507';
+        g.lineWidth = 2.4;
+        g.beginPath();
+        g.moveTo(sx - 5, sy - 7); g.lineTo(sx - 11, sy - 17 + sway);
+        g.moveTo(sx + 5, sy - 7); g.lineTo(sx + 12, sy - 15 - sway);
+        g.stroke();
+      }
+    }
+    /* chuva */
+    g.strokeStyle = 'rgba(170,198,220,0.2)';
+    g.lineWidth = 1;
+    g.beginPath();
+    for (i = 0; i < 70; i++) {
+      var rx = x + ((i * 83 + t * 140) % w);
+      var ry = y + ((i * 47 + t * 260) % h);
+      g.moveTo(rx, ry);
+      g.lineTo(rx + 2, ry - 7);
+    }
+    g.stroke();
+  } else if (art === 'lab') {
+    /* piso e azulejos */
+    g.strokeStyle = 'rgba(120,150,175,0.16)';
+    g.lineWidth = 1;
+    for (i = 0; i < 12; i++) {
+      g.beginPath(); g.moveTo(x, y + i * 18); g.lineTo(x + w, y + i * 18); g.stroke();
+    }
+    for (i = 0; i < 26; i++) {
+      g.beginPath(); g.moveTo(x + i * 20, y); g.lineTo(x + i * 20, y + h); g.stroke();
+    }
+    /* tanques */
+    for (i = 0; i < 3; i++) {
+      var tx = x + 60 + i * (w - 120) / 2;
+      fillRect(g, tx - 16, y + 44, 32, 118, 'rgba(30,50,60,0.75)');
+      fillRect(g, tx - 13, y + 48, 26, 108, 'rgba(50,130,110,0.2)');
+      g.globalAlpha = 0.25 + 0.08 * Math.sin(t * 2 + i);
+      fillEllipse(g, tx, y + 118, 10, 24, '#57cfa8');
+      g.globalAlpha = 1;
+      fillRect(g, tx - 17, y + 40, 34, 5, '#6a8494');
+    }
+    /* emblema */
+    g.globalAlpha = 0.5;
+    g.strokeStyle = '#c04a3a';
+    g.lineWidth = 2;
+    var ux = x + w - 62, uy = y + 52;
+    g.beginPath();
+    for (i = 0; i < 8; i++) {
+      var a = (i / 8) * TAU + Math.PI / 8;
+      var px = ux + Math.cos(a) * 20, py = uy + Math.sin(a) * 20;
+      if (i === 0) g.moveTo(px, py); else g.lineTo(px, py);
+    }
+    g.closePath(); g.stroke();
+    g.beginPath();
+    g.arc(ux, uy + 2, 12, Math.PI, 0);
+    g.stroke();
+    g.beginPath(); g.moveTo(ux, uy + 2); g.lineTo(ux, uy + 14); g.stroke();
+    g.globalAlpha = 1;
+  } else if (art === 'serum') {
+    var pulse = 0.5 + 0.4 * Math.sin(t * 3.4);
+    var glow = g.createRadialGradient(x + w / 2, y + h / 2, 4, x + w / 2, y + h / 2, 110);
+    glow.addColorStop(0, 'rgba(70,220,160,' + (0.3 * pulse + 0.12) + ')');
+    glow.addColorStop(1, 'rgba(70,220,160,0)');
+    g.fillStyle = glow;
+    g.fillRect(x, y, w, h);
+    g.save();
+    g.translate(x + w / 2, y + h / 2);
+    g.rotate(-0.58);
+    fillRect(g, -9, -66, 18, 92, 'rgba(205,230,220,0.9)');
+    fillRect(g, -7, -78, 14, 16, 'rgba(225,245,238,0.95)');
+    fillRect(g, -11, -84, 22, 5, '#9ab8b0');
+    fillRect(g, -6, -94, 12, 14, '#8fa8b8');
+    fillRect(g, -2, -104, 4, 16, '#6f8898');
+    fillRect(g, -7, 22, 14, 52, 'rgba(160,190,180,0.8)');
+    fillRect(g, -5, 24, 10, 32, 'rgba(70,220,160,0.55)');
+    fillRect(g, -8, 72, 16, 5, '#8fa8b8');
+    fillRect(g, -3, 77, 6, 16, '#b8ccc8');
+    g.restore();
+    /* gotas */
+    g.globalAlpha = 0.5;
+    for (i = 0; i < 9; i++) {
+      var dx = x + 50 + ((i * 61) % (w - 100));
+      var dy = y + 30 + ((i * 39 + t * 34) % (h - 60));
+      fillCircle(g, dx, dy, 1.4, '#7fe0c0');
+    }
+    g.globalAlpha = 1;
+  } else if (art === 'thayla' || art === 'badge') {
+    /* foco de luz */
+    g.globalAlpha = 0.18;
+    g.fillStyle = '#bcd8e8';
+    g.beginPath();
+    g.moveTo(x + w / 2, y + 26);
+    g.lineTo(x + w / 2 - 74, y + h);
+    g.lineTo(x + w / 2 + 74, y + h);
+    g.closePath();
+    g.fill();
+    g.globalAlpha = 1;
+
+    if (art === 'thayla') {
+      var px2 = x + w / 2, py2 = y + h - 8;
+      fillEllipse(g, px2, py2, 16, 30, '#060a0f');
+      fillCircle(g, px2, py2 - 40, 11, '#060a0f');
+      fillRect(g, px2 - 14, py2 - 55, 28, 6, '#060a0f');
+      fillRect(g, px2 - 10, py2 - 60, 20, 5, '#060a0f');
+      g.strokeStyle = '#060a0f'; g.lineWidth = 5;
+      g.beginPath();
+      g.moveTo(px2 - 12, py2 - 22); g.lineTo(px2 - 22, py2 + 2);
+      g.moveTo(px2 + 12, py2 - 22); g.lineTo(px2 + 20, py2 - 4);
+      g.stroke();
+      g.globalAlpha = 0.8;
+      fillRect(g, px2 + 4, py2 - 34, 4, 4, '#d8b060');
+      g.globalAlpha = 1;
+    } else {
+      /* distintivo R.P.D. */
+      var bx2 = x + w / 2, by2 = y + h / 2;
+      g.globalAlpha = 0.75;
+      g.fillStyle = '#c8a850';
+      g.beginPath();
+      g.moveTo(bx2 - 34, by2 - 34);
+      g.lineTo(bx2 + 34, by2 - 34);
+      g.lineTo(bx2 + 38, by2 + 10);
+      g.lineTo(bx2, by2 + 44);
+      g.lineTo(bx2 - 38, by2 + 10);
+      g.closePath();
+      g.fill();
+      g.fillStyle = '#1a2530';
+      g.beginPath();
+      g.moveTo(bx2 - 27, by2 - 27);
+      g.lineTo(bx2 + 27, by2 - 27);
+      g.lineTo(bx2 + 30, by2 + 7);
+      g.lineTo(bx2, by2 + 35);
+      g.lineTo(bx2 - 30, by2 + 7);
+      g.closePath();
+      g.fill();
+      text(g, 'R.P.D.', bx2, by2 + 2, 11, '#d8b860', 'center', true);
+      text(g, 'GUARANNAPUAVA', bx2, by2 + 15, 4.2, '#9ab0c0', 'center');
+      g.globalAlpha = 1;
+    }
+    /* chuva */
+    g.strokeStyle = 'rgba(170,198,220,0.22)';
+    g.lineWidth = 1;
+    g.beginPath();
+    for (i = 0; i < 46; i++) {
+      var rx2 = x + ((i * 97 + t * 120) % w);
+      var ry2 = y + ((i * 53 + t * 230) % h);
+      g.moveTo(rx2, ry2);
+      g.lineTo(rx2 + 1.5, ry2 - 6);
+    }
+    g.stroke();
+  }
+
+  /* granulado de filme */
+  g.globalAlpha = 0.06;
+  g.fillStyle = '#dce8f0';
+  for (i = 0; i < 90; i++) {
+    var gx = x + ((i * 73 + t * 41) % w);
+    var gy = y + ((i * 37 + t * 67) % h);
+    g.fillRect(gx, gy, 1, 1);
+  }
+  g.globalAlpha = 1;
+
+  g.restore();
+}
+
+function drawOpening(g) {
+  if (!opening) return;
+  var scenes = LORE.opening || [];
+  var scene = scenes[opening.i];
+  if (!scene) return;
+
+  var topBar = 22, botBar = 22;
+  g.fillStyle = '#000';
+  g.fillRect(0, 0, VIEW_W, VIEW_H);
+  drawOpeningArt(g, scene.art, opening.t, 0, topBar, VIEW_W, VIEW_H - topBar - botBar);
+
+  /* barras cinematográficas */
+  g.fillStyle = '#000';
+  g.fillRect(0, 0, VIEW_W, topBar);
+  g.fillRect(0, VIEW_H - botBar, VIEW_W, botBar);
+
+  /* cabeçalho */
+  spacedText(g, 'ARQUIVO 0471 — GUARANNAPUAVA', 12, 14, 5.4, '#6f8a9e', 1.4, 'left');
+
+  /* legenda com efeito de máquina */
+  var textY = VIEW_H - botBar - 48;
+  var grad = g.createLinearGradient(0, textY - 22, 0, VIEW_H - botBar);
+  grad.addColorStop(0, 'rgba(2,5,8,0)');
+  grad.addColorStop(1, 'rgba(2,5,8,0.82)');
+  g.fillStyle = grad;
+  g.fillRect(0, textY - 22, VIEW_W, VIEW_H - botBar - textY + 22);
+
+  var rate = 34;
+  var remain = Math.floor(opening.t * rate);
+  var paras = scene.text.split('\n');
+  var yy = textY;
+  for (var p = 0; p < paras.length; p++) {
+    var para = paras[p];
+    var part = para.slice(0, Math.max(0, remain));
+    remain -= para.length;
+    if (part) {
+      var lines = wrapLines(g, part, VIEW_W - 96, 7.6);
+      for (var l = 0; l < lines.length; l++) {
+        textShadow(g, lines[l], VIEW_W / 2, yy, 7.6, '#e2eef6', 'center');
+        yy += 11;
+      }
+    }
+    yy += 2;
+    if (remain <= 0) break;
+  }
+
+  /* barra de progresso */
+  var sw = 62, gap = 5, total = scenes.length;
+  var sx = VIEW_W / 2 - (total * sw + (total - 1) * gap) / 2;
+  for (var i = 0; i < total; i++) {
+    fillRect(g, sx + i * (sw + gap), VIEW_H - 13, sw, 2,
+      i < opening.i ? '#7f96a8' : (i === opening.i ? '#d8b060' : 'rgba(90,110,128,0.32)'));
+  }
+
+  text(g, '[ENTER] AVANÇAR', VIEW_W - 12, VIEW_H - 5, 5, '#6f8a9e', 'right');
+  text(g, '[ESC] PULAR ABERTURA', 12, VIEW_H - 5, 5, '#52697c', 'left');
 }
 
 /* =========================================================
@@ -1116,7 +1864,8 @@ function drawPauseMenu(g) {
       fillCircle(g, slider.x + slider.w * Sfx.getVolume(), slider.y + 3, 3.2, '#f0e2c0');
       text(g, Math.round(Sfx.getVolume() * 100) + '%', x + w - 24, rowY + 14, 6.2, '#dce8f2', 'right');
     } else if (i === 2) {
-      text(g, '[M]', x + w - 24, rowY + 14, 6.2, '#6f8a9e', 'right');
+      text(g, Sfx.isMuted() ? 'MUDO' : 'LIGADO', x + w - 24, rowY + 14, 6.2,
+        Sfx.isMuted() ? '#c88a7f' : '#7e9aae', 'right');
     }
     pauseRects.push(rect);
   }
@@ -1125,7 +1874,7 @@ function drawPauseMenu(g) {
   g.fillRect(x + 14, y + 142, w - 28, 1);
   text(g, 'WASD mover · Mouse mirar / atirar · F faca · ESPAÇO esquiva', VIEW_W / 2,
     y + 157, 5.3, '#9bb0c0', 'center');
-  text(g, 'E interagir · TAB / I bolsa · H erva · Q arma · M som', VIEW_W / 2,
+  text(g, 'E interagir · TAB / I bolsa · H erva · Q arma · R montaria · M mapa', VIEW_W / 2,
     y + 169, 5.3, '#9bb0c0', 'center');
   text(g, '↑/↓ escolher · ←/→ volume · ENTER confirmar · ESC continuar', VIEW_W / 2,
     y + 195, 5.3, '#647c8f', 'center');
@@ -1143,10 +1892,12 @@ function drawOverlayUI(g) {
     drawPrompt(g);
   }
 
+  if (state === 'opening') drawOpening(g);
   if (state === 'dialogue') drawDialogue(g);
   if (state === 'tutorial') drawTutorial(g);
   if (state === 'doc') drawDoc(g);
   if (state === 'inv') drawInventory(g);
+  if (state === 'map') drawMap(g);
   if (state === 'keypad') drawKeypad(g);
   if (state === 'choice') drawChoice(g);
   if (state === 'pause') drawPauseMenu(g);

@@ -183,6 +183,19 @@ var Sfx = (function () {
       noise(0.03, 2300, 1.1, 0.075, 'highpass');
       tone(rand(62, 82), 0.07, 'sine', 0.085, 45);
     },
+    mountStep: function () {
+      noise(0.09, 320, 0.8, 0.16, 'lowpass');
+      tone(rand(46, 62), 0.1, 'triangle', 0.1, 30);
+    },
+    mount: function () {
+      noise(0.4, 470, 0.7, 0.15);
+      tone(118, 0.36, 'sawtooth', 0.08, 68);
+      tone(70, 0.5, 'sine', 0.1, 42);
+    },
+    pounce: function () {
+      noise(0.14, 1500, 1.3, 0.15, 'bandpass');
+      tone(150, 0.2, 'sawtooth', 0.07, 58);
+    },
     zombieStep: function () {
       noise(0.11, 460, 0.8, 0.19, 'lowpass');
       noise(0.055, 1250, 1.1, 0.1, 'bandpass');
@@ -246,16 +259,38 @@ var Sfx = (function () {
     },
     heal: function () { tone(440, 0.1, 'sine', 0.1); tone(554, 0.1, 'sine', 0.1); tone(659, 0.2, 'sine', 0.1); },
     acid: function () { noise(0.18, 900, 1.4, 0.16, 'bandpass'); },
+    spitCharge: function () {
+      tone(rand(170, 230), 0.34, 'sawtooth', 0.045, 84);
+      noise(0.26, 760, 1.2, 0.07, 'bandpass');
+    },
+    spit: function () {
+      noise(0.16, 1250, 1.6, 0.2, 'bandpass');
+      tone(230, 0.12, 'square', 0.06, 92);
+    },
     roar: function () { tone(110, 1.1, 'sawtooth', 0.2, 38); noise(0.8, 500, 0.6, 0.2); },
     alarm: function () { tone(880, 0.25, 'square', 0.07, 660); },
     inject: function () { tone(180, 0.5, 'sine', 0.12, 420); noise(0.3, 1500, 1, 0.08); },
     save: function () { tone(392, 0.12, 'triangle', 0.09); tone(523, 0.12, 'triangle', 0.09); tone(784, 0.4, 'triangle', 0.09); },
     ending: function (kind) {
+      if (kind === 'cure') {
+        setTimeout(function () { tone(130, 0.8, 'sine', 0.12, 210); }, 120);
+        setTimeout(function () { noise(0.4, 1800, 1, 0.1, 'highpass'); }, 260);
+        setTimeout(function () { tone(392, 0.5, 'triangle', 0.08); }, 700);
+      } else if (kind === 'shoot') {
+        setTimeout(function () {
+          noise(0.28, 1100, 0.6, 0.4, 'lowpass');
+          noise(0.05, 4200, 1.1, 0.28, 'highpass');
+          tone(70, 0.5, 'sine', 0.2, 30);
+        }, 260);
+      } else {
+        setTimeout(function () { noise(0.9, 620, 0.7, 0.14); }, 180);
+        setTimeout(function () { noise(0.7, 240, 0.8, 0.12, 'lowpass'); }, 900);
+      }
       var seq = kind === 'shoot' ? [196, 174.6, 146.8, 110]
         : kind === 'leave' ? [174.6, 155.6, 130.8]
         : [261.6, 329.6, 392, 523.2];
       seq.forEach(function (f, i) {
-        setTimeout(function () { tone(f, 2.2, 'sine', 0.07); }, i * 260);
+        setTimeout(function () { tone(f, 2.2, 'sine', 0.06); }, 500 + i * 320);
       });
     }
   };
