@@ -7,6 +7,7 @@ var invRects = [], keypadRects = [], choiceRects = [], invCloseRect = null, invP
 var docCloseRect = null, pauseRects = [], mapCloseRect = null, mapNodeRects = [];
 var mapSelected = null;
 var dlg = null, doc = null, keypadUI = null, choiceUI = null, ending = null;
+var letter = null;
 var opening = null;
 var pauseUI = null;
 
@@ -91,7 +92,7 @@ function drawHUD(g) {
   var col = hp > 0.5 ? '#69c46e' : hp > 0.25 ? '#d8a844' : '#c8443a';
   fillRect(g, 13, 248, 104 * hp, 7, col);
   for (var i = 1; i < 4; i++) fillRect(g, 13 + i * 26, 248, 1, 7, 'rgba(0,0,0,0.45)');
-  textShadow(g, Math.ceil(player.hp) + '%', 122, 255, 6, '#8fa8bc');
+  textShadow(g, Math.ceil(hp * 100) + '%', 122, 255, 6, '#8fa8bc');
 
   /* arma / munição */
   var w = WEAPONS[inv.weapon] || WEAPONS.gun;
@@ -926,13 +927,13 @@ function drawDead(g) {
 }
 
 function endingTotal(id) {
-  var data = LORE.endings[id];
-  return 1.6 + (data ? data.lines.length : 0) * 1.05 + 1.3;
+  return Ending.total(id);
 }
 
 function showEnding(id) {
   if (!LORE.endings[id]) return;
   ending = { id: id, t: 0 };
+  letter = null;
   state = 'ending';
   fadeA = 1;
   Sfx.setRain(id === 'leave' ? 0.3 : 0.12);
@@ -944,9 +945,80 @@ function updateEnding(dt) {
   var total = endingTotal(ending.id);
   ending.t += dt;
 
+  if (ending.t >= total) {
+    if (ending.hold === undefined) ending.hold = 0;
+    ending.hold += dt;
+    if (ending.hold >= 1.25) {
+      openLetter();
+      return;
+    }
+  }
+
   if (Input.anyHit(['Enter', 'Space', 'Escape', 'KeyE']) || Input.mouse.clicked) {
     if (ending.t < total) {
       ending.t = total;
+      Sfx.ui();
+    } else {
+      openLetter();
+    }
+  }
+}
+
+function drawEnding(g) {
+  if (!ending) return;
+  Ending.draw(g, ending);
+}
+
+/* ---------------- carta final ---------------- */
+
+var LETTER_KEY = 'thayla_letters_v1';
+
+function lettersDone() {
+  try {
+    var raw = localStorage.getItem(LETTER_KEY);
+    var data = raw ? JSON.parse(raw) : {};
+    if (!data || typeof data !== 'object') return {};
+    return data;
+  } catch (e) {
+    return {};
+  }
+}
+
+function registerLetter(id) {
+  var done = lettersDone();
+  var repeated = !!done[id];
+  done[id] = true;
+  try { localStorage.setItem(LETTER_KEY, JSON.stringify(done)); } catch (e) {}
+  var count = 0;
+  for (var k in done) {
+    if (Object.prototype.hasOwnProperty.call(done, k)) count++;
+  }
+  return { ordinal: clamp(count, 1, 3), repeated: repeated };
+}
+
+function openLetter() {
+  if (!ending) return;
+  var id = ending.id;
+  var data = LORE.endings[id];
+  if (!data || !data.letter) {
+    backToTitle();
+    return;
+  }
+  var info = registerLetter(id);
+  letter = { id: id, t: 0, ordinal: info.ordinal, repeated: info.repeated };
+  ending = null;
+  state = 'letter';
+  fadeA = 0;
+  Sfx.save();
+}
+
+function updateLetter(dt) {
+  if (!letter) return;
+  letter.t += dt;
+  var reveal = Ending.letterReveal(letter.id);
+  if (Input.anyHit(['Enter', 'Space', 'Escape', 'KeyE']) || Input.mouse.clicked) {
+    if (letter.t < reveal) {
+      letter.t = reveal;
       Sfx.ui();
     } else {
       backToTitle();
@@ -954,117 +1026,9 @@ function updateEnding(dt) {
   }
 }
 
-function drawEndingArt(g, id, t) {
-  var cx = VIEW_W / 2, cy = 150;
-  g.save();
-  g.globalAlpha = 0.13 + 0.03 * Math.sin(t * 2);
-  if (id === 'cure') {
-    g.fillStyle = '#4fe0b0';
-    fillCircle(g, cx, cy, 78, 'rgba(40,180,140,0.18)');
-    g.translate(cx, cy);
-    g.rotate(-0.62);
-    fillRect(g, -8, -46, 16, 62, '#c8e0d8');
-    fillRect(g, -6, -52, 12, 12, '#dff4ec');
-    fillRect(g, -5, -60, 2.5, 12, '#b8d8d0');
-    fillRect(g, -2, -65, 6, 18, '#8fb0c8');
-    fillRect(g, -3, 16, 6, 40, '#9fb8b0');
-    fillRect(g, 1, 24, 18, 10, '#8dbbaa');
-    fillCircle(g, -1, -30, 3, '#9fe0c0');
-    g.rotate(0.62);
-  } else if (id === 'shoot') {
-    fillCircle(g, cx, cy, 84, 'rgba(190,40,30,0.14)');
-    g.translate(cx, cy);
-    g.strokeStyle = '#d06a5a';
-    g.lineWidth = 2;
-    g.beginPath(); g.arc(0, 0, 48, 0, TAU); g.stroke();
-    g.beginPath(); g.arc(0, 0, 20, 0, TAU); g.stroke();
-    g.beginPath();
-    g.moveTo(-62, 0); g.lineTo(-14, 0);
-    g.moveTo(14, 0); g.lineTo(62, 0);
-    g.moveTo(0, -62); g.lineTo(0, -14);
-    g.moveTo(0, 14); g.lineTo(0, 62);
-    g.stroke();
-    fillRect(g, -50, 26, 100, 12, '#7a2a24');
-    fillRect(g, 10, 38, 16, 26, '#5a1e1a');
-    g.globalAlpha = 0.10 * (0.6 + 0.4 * Math.sin(t * 9));
-    fillCircle(g, 44, 10, 26, '#ffb060');
-  } else {
-    fillCircle(g, cx - 60, cy, 64, 'rgba(80,120,150,0.15)');
-    g.translate(cx + 18, cy);
-    fillRect(g, -16, -86, 92, 150, 'rgba(10,20,30,0.45)');
-    fillRect(g, -22, -92, 10, 164, '#5c7182');
-    fillRect(g, -22, -92, 100, 8, '#5c7182');
-    g.fillStyle = '#9ab0c0';
-    g.globalAlpha = 0.18;
-    for (var r = 0; r < 22; r++) {
-      var rx = -140 + ((r * 31 + t * 90) % 260);
-      var ry = -80 + ((r * 17 + t * 140) % 130);
-      g.fillRect(rx, ry, 1, 7);
-    }
-    g.globalAlpha = 0.22;
-    fillEllipse(g, -46, 62, 8, 20, '#05080c');
-    fillEllipse(g, -46, 36, 5, 6, '#05080c');
-  }
-  g.restore();
-  g.globalAlpha = 1;
-}
-
-function drawEnding(g) {
-  if (!ending) return;
-  var data = LORE.endings[ending.id];
-  if (!data) return;
-  var total = endingTotal(ending.id);
-  var done = ending.t >= total;
-
-  g.fillStyle = '#04060a';
-  g.fillRect(0, 0, VIEW_W, VIEW_H);
-
-  var warm = ending.id === 'cure';
-  var cold = ending.id === 'leave';
-  var grd = g.createLinearGradient(0, 0, 0, VIEW_H);
-  grd.addColorStop(0, warm ? 'rgba(18,58,54,0.62)'
-    : cold ? 'rgba(18,36,54,0.62)' : 'rgba(54,12,14,0.62)');
-  grd.addColorStop(0.55, warm ? 'rgba(8,20,24,0.25)'
-    : cold ? 'rgba(6,14,22,0.25)' : 'rgba(18,6,10,0.25)');
-  grd.addColorStop(1, 'rgba(4,6,10,0)');
-  g.fillStyle = grd;
-  g.fillRect(0, 0, VIEW_W, VIEW_H);
-
-  drawEndingArt(g, ending.id, ending.t);
-
-  g.globalAlpha = clamp(ending.t / 1.1, 0, 1);
-  spacedText(g, 'FINAL', VIEW_W / 2, 34, 6.4, '#5f8098', 3, 'center');
-  text(g, data.title, VIEW_W / 2, 62, 21,
-    warm ? '#9fe0c0' : (ending.id === 'shoot' ? '#e07a62' : '#9ab8cc'), 'center', true);
-  g.fillStyle = 'rgba(120,150,175,0.28)';
-  g.fillRect(VIEW_W / 2 - 72, 70, 144, 1);
-  g.globalAlpha = 1;
-
-  var startY = 94;
-  for (var i = 0; i < data.lines.length; i++) {
-    var t0 = 1.2 + i * 1.05;
-    if (ending.t < t0) break;
-    var a = clamp((ending.t - t0) / 0.55, 0, 1);
-    g.globalAlpha = a;
-    var lines = wrapLines(g, data.lines[i], 402, 7.2);
-    for (var j = 0; j < lines.length; j++) {
-      text(g, lines[j], VIEW_W / 2, startY, 7.2, warm ? '#cfe8de' : '#c8d8e2', 'center');
-      startY += 10;
-    }
-    startY += 3;
-    g.globalAlpha = 1;
-    if (startY > VIEW_H - 34) break;
-  }
-
-  if (done) {
-    g.globalAlpha = 0.42 + 0.42 * Math.sin(tGlobal * 4);
-    text(g, '[ENTER] VOLTAR AO MENU', VIEW_W / 2, VIEW_H - 13, 6.2, '#8aa4b8', 'center');
-    g.globalAlpha = 1;
-  } else {
-    g.globalAlpha = 0.3 + 0.2 * Math.sin(tGlobal * 3);
-    text(g, '[ENTER] ACELERAR', VIEW_W / 2, VIEW_H - 13, 5.6, '#587184', 'center');
-    g.globalAlpha = 1;
-  }
+function drawLetter(g) {
+  if (!letter) return;
+  Ending.drawLetter(g, letter);
 }
 
 /* =========================================================
@@ -1903,6 +1867,7 @@ function drawOverlayUI(g) {
   if (state === 'pause') drawPauseMenu(g);
   if (state === 'dead') drawDead(g);
   if (state === 'ending') drawEnding(g);
+  if (state === 'letter') drawLetter(g);
 
   if (toastMsg) drawToast(g);
 

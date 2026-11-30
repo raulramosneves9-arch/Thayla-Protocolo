@@ -94,7 +94,7 @@ const ctx = vm.createContext(sandbox);
 
 const files = [
   'js/engine.js', 'js/audio.js', 'js/lore.js', 'js/rooms.js',
-  'js/world.js', 'js/render.js', 'js/ui.js', 'js/game.js'
+  'js/world.js', 'js/endings.js', 'js/render.js', 'js/ui.js', 'js/game.js'
 ];
 
 for (const f of files) {
@@ -228,6 +228,24 @@ check('dialogo inicial termina', () => {
 
 const p = g.__thayla.player;
 const startX = p.x;
+
+check('HUD mostra vida como percentual da vida máxima', () => {
+  const oldHp = p.hp, oldMaxHp = p.maxhp;
+  const drawn = [];
+  const originalFillText = g.GCTX.fillText;
+  try {
+    p.maxhp = 120;
+    p.hp = 120;
+    g.GCTX.fillText = text => drawn.push(String(text));
+    g.drawHUD(g.GCTX);
+  } finally {
+    p.hp = oldHp;
+    p.maxhp = oldMaxHp;
+    g.GCTX.fillText = originalFillText;
+  }
+  if (!drawn.includes('100%')) throw new Error('vida cheia não foi mostrada como 100%');
+  if (drawn.includes('120%')) throw new Error('vida máxima foi mostrada como 120%');
+});
 
 check('movimento', () => {
   const originalFootstep = g.Sfx.footstep;
@@ -665,7 +683,33 @@ check('final da cura revela, acelera e volta ao menu', () => {
   press('Enter'); step(2);
   if (g.__thayla.getState() !== 'ending') throw new Error('primeiro Enter não apenas acelerou');
   press('Enter'); step(2);
-  if (g.__thayla.getState() !== 'title') throw new Error('não voltou ao menu: ' + g.__thayla.getState());
+  if (g.__thayla.getState() !== 'letter') throw new Error('carta não abriu: ' + g.__thayla.getState());
+  let guard = 0;
+  while (g.__thayla.getState() !== 'title' && guard++ < 5) { press('Enter'); step(2); }
+  if (g.__thayla.getState() !== 'title') throw new Error('carta não voltou ao menu');
+});
+
+check('carta final registra a ordem e traz o texto do final', () => {
+  try { g.localStorage.removeItem('thayla_letters_v1'); } catch (e) {}
+  g.showEnding('cure');
+  step(2);
+  g.ending.t = g.endingTotal('cure');
+  press('Enter'); step(2);
+  if (g.__thayla.getState() !== 'letter') throw new Error('carta da cura não abriu');
+  if (g.letter.ordinal !== 1) throw new Error('primeira ordem errada: ' + g.letter.ordinal);
+  if (!g.LORE.endings.cure.letter) throw new Error('texto da carta da cura ausente');
+  let guard = 0;
+  while (g.__thayla.getState() !== 'title' && guard++ < 5) { press('Enter'); step(2); }
+
+  g.showEnding('shoot');
+  step(2);
+  g.ending.t = g.endingTotal('shoot');
+  press('Enter'); step(2);
+  if (g.__thayla.getState() !== 'letter') throw new Error('carta do tiro não abriu');
+  if (g.letter.ordinal !== 2) throw new Error('segunda ordem errada: ' + g.letter.ordinal);
+  guard = 0;
+  while (g.__thayla.getState() !== 'title' && guard++ < 5) { press('Enter'); step(2); }
+  if (g.__thayla.getState() !== 'title') throw new Error('segunda carta não fechou');
 });
 
 check('transformação do Raul e diálogo de resgate', () => {
@@ -673,8 +717,13 @@ check('transformação do Raul e diálogo de resgate', () => {
   f.raul_intro = true;
   f.raul_fight = true;
   g.loadRoom('terraco', { x: 400, y: 400 });
+  g.__thayla.setState('play');
   const raul = g.__thayla.getRoom().enemies.find(e => e.type === 'raul');
   g.hurtEnemy(raul, 610, 1, 0);
+  if (!f.raul_transformed || !raul.transforming) throw new Error('transformação não iniciou');
+  step(80);
+  if (raul.form !== 'monster') throw new Error('Raul não mudou de forma no meio da transformação');
+  step(120);
   if (g.__thayla.getState() !== 'dialogue') throw new Error('transformação não iniciou o diálogo');
   if (raul.form !== 'monster' || !f.raul_transformed) throw new Error('Raul não mudou de forma');
   for (let i = 0; i < 20 && g.__thayla.getState() === 'dialogue'; i++) {
@@ -732,8 +781,11 @@ check('escolhas levam aos três finais', () => {
     if (g.__thayla.getState() !== 'ending' || g.ending.id !== route.id) {
       throw new Error(route.id + ' não abriu: ' + g.__thayla.getState());
     }
-    step(600);
-    press('Enter'); step(1);
+    step(900);
+    let guard = 0;
+    while (g.__thayla.getState() !== 'title' && guard++ < 6) {
+      press('Enter'); step(2);
+    }
     if (g.__thayla.getState() !== 'title') throw new Error(route.id + ' não voltou ao menu');
   }
 });
@@ -761,7 +813,19 @@ check('retry no terraço reinicia o confronto em forma humana', () => {
   g.loadRoom('terraco', { x: 400, y: 400 });
   const monster = g.__thayla.getRoom().enemies.find(e => e.type === 'raul');
   if (!monster || monster.form !== 'monster') throw new Error('cenário monstruoso não montou');
-  g.retry();
+  const oldMaxHp = p.maxhp, oldHp = p.hp;
+  let retryHp;
+  try {
+    p.maxhp = 120;
+    p.hp = 0;
+    p.dead = true;
+    g.retry();
+    retryHp = p.hp;
+  } finally {
+    p.maxhp = oldMaxHp;
+    p.hp = oldHp;
+  }
+  if (retryHp !== 72) throw new Error('retry não restaurou 60% da vida máxima: ' + retryHp);
   const human = g.__thayla.getRoom().enemies.find(e => e.type === 'raul');
   if (!human || human.form !== 'human') throw new Error('retry não devolveu Raul humano');
   if (f.raul_transformed || f.raul_fight) throw new Error('flags do confronto não foram reiniciadas');

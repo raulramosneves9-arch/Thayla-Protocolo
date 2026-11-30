@@ -228,6 +228,18 @@ window.LORE = {
         'O ninho cresceu dentro dos filtros. Se algo se mexer nos canos, não é vazamento.',
         'Última anotação do turno: "A rainha subiu pelo dreno 12. Deus nos ajude, ela está pondo."'
       ]
+    },
+
+    quimera: {
+      type: 'RELATÓRIO DE CONTENÇÃO',
+      code: 'Delegacia — cela 3',
+      title: 'A quimera',
+      body: [
+        'O sujeito 07 não respondeu ao soro. O corpo absorveu o vírus e começou a construir algo novo: músculo sobre músculo, osso sobre osso.',
+        'A pele ficou pálida como cera. O braço direito cresceu até o chão. A cauda não estava no laudo original.',
+        'Trancamos a cela 3. O cadeado não vai segurar se ele acordar. Se acordar, atire até não sobrar nada.',
+        'A glândula torácica concentra o que restou do soro. Quem sobreviver pode usar. Eu não vou.'
+      ]
     }
   },
 
@@ -245,7 +257,8 @@ window.LORE = {
     arquivo_caso: { label: 'Relatório do caso 0471', doc: 'arquivo_caso' },
     estacao_bomba: { label: 'Registro da bomba 3', doc: 'estacao_bomba' },
     hospital_radio: { label: 'Registro do rádio', doc: 'hospital_radio' },
-    tunnel_log: { label: 'Diário do túnel M-4', doc: 'tunnel_log' }
+    tunnel_log: { label: 'Diário do túnel M-4', doc: 'tunnel_log' },
+    contensao: { label: 'Relatório da cela 3', doc: 'quimera' }
   },
 
   objectives: {
@@ -365,6 +378,10 @@ window.LORE = {
         'Raul Tickmann desceu do terraço algemado, vivo e réu de tudo.',
         'A cura foi replicada em três semanas. Guarannapuava não voltou ao normal. Mas voltou a ter manhãs.',
         'O inquérito tem quatro mil páginas. A primeira linha é minha: "o suspeito se entregou".'
+      ],
+      letter: [
+        'Olha só, meus parabéns!',
+        'Final BOM completado, olha só, meus parabéns! E que bonito que me salvar, foi atrás da cura, mesmo não sabendo que seria fácil, logo, que os outros finais são mais acessíveis kkkkk, obrigado por me salvar... Meu Bem 💙'
       ]
     },
     shoot: {
@@ -375,6 +392,11 @@ window.LORE = {
         'A cidade dormiu em silêncio. Sem cura. Sem respostas. Sem réu.',
         'Só eu sei que, no fim, ele pediu que eu não atirasse.',
         'O relatório diz: resistência à prisão. Eu assinei.'
+      ],
+      letter: [
+        'Você atirou. E eu sei o quanto isso pesou.',
+        'Não guardo rancor: era o que precisava ser feito. Só queria que alguém tivesse segurado a minha mão antes.',
+        'Vou morrer, infelizmente, não saberei qual o sentimento de telâ para vida eterna... sei que você fez o que achou certo...'
       ]
     },
     leave: {
@@ -384,6 +406,11 @@ window.LORE = {
         'A chuva cobriu tudo o que ele tentou dizer.',
         'O Soro R-7 ficou na bancada, intacto, esperando alguém com mais coragem do que eu.',
         'Guarannapuava continua no mapa. Só não continua viva.'
+      ],
+      letter: [
+        'Você foi embora. E, sinceramente? Fez bem.',
+        'Deixou o R-7 na bancada, intacto, esperando alguém com mais coragem do que você (vai tomando, poderia ter me salvado né). Isso também é uma escolha.',
+        'Assim, so poderia ter me salvado né?'
       ]
     }
   }

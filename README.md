@@ -77,10 +77,19 @@ inimigos no caminho. O estado da montaria é salvo junto com o progresso.
 - `js/rooms.js` — mapas das 13 salas, incluindo o Hospital, o Túnel M-4, o Beco
   do Mercado, o Depósito Municipal, o Arquivo Morto e a Estação de Tratamento
 - `js/world.js` — arte procedural de cenários e personagens
+- `js/endings.js` — cenas animadas dos três finais, em planos e com câmera
 - `js/render.js` — cena, luz, chuva, partículas
 - `js/ui.js` — HUD, mapa, tutorial PC, inventário, documentos, teclado, menus
 - `js/game.js` — estado, combate, IA, interações e loop
+- `preview-finais.html` — prévia em abas das animações de final
 - `tools/` — servidor local e teste headless (`node tools/smoke.js`)
+
+## Prévia dos finais
+
+Abra `preview-finais.html` no navegador (também funciona por `file://`). Cada
+aba projeta a animação completa de um final, com pausa, reinício, velocidade,
+loop e barra de tempo. Atalhos: **Espaço** pausa, **R** reinicia e as setas
+**← →** trocam de final.
 
 ## Rotas
 

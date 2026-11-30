@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>THAYLA — Prévia da Quimera</title>
+<style>
+  :root {
+    --bg: #06090d;
+    --panel: #0b1118;
+    --line: #1d2b36;
+    --text: #d8e3ea;
+    --muted: #7f95a5;
+    --accent: #d86a5a;
+    --green: #8fd8b0;
+    --gold: #e0c07a;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    min-height: 100vh;
+    background:
+      radial-gradient(1100px 620px at 50% -10%, #12202b 0%, rgba(6,9,13,0) 62%),
+      linear-gradient(180deg, #070b10 0%, #05080c 100%);
+    color: var(--text);
+    font-family: Consolas, "Courier New", monospace;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+    padding: 26px 18px 34px;
+  }
+  header { text-align: center; }
+  .eyebrow {
+    color: var(--accent);
+    font-size: 11px;
+    letter-spacing: 3.2px;
+    margin-bottom: 7px;
+  }
+  h1 {
+    margin: 0;
+    font-size: clamp(22px, 3.4vw, 34px);
+    letter-spacing: 2.4px;
+    font-weight: 700;
+  }
+  header p {
+    margin: 8px 0 0;
+    color: var(--muted);
+    font-size: 12px;
+    letter-spacing: 0.4px;
+  }
+  .stage {
+    position: relative;
+    width: min(100%, 1000px);
+    border: 1px solid var(--line);
+    background: #000;
+    box-shadow: 0 24px 70px rgba(0,0,0,0.55);
+  }
+  canvas {
+    display: block;
+    width: 100%;
+    height: auto;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+  }
+  .controls {
+    width: min(100%, 1000px);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 12px;
+    border: 1px solid var(--line);
+    background: rgba(9,14,20,0.9);
+  }
+  .btn {
+    appearance: none;
+    border: 1px solid #263846;
+    background: #0e1720;
+    color: #c8d6df;
+    font: inherit;
+    font-size: 11px;
+    letter-spacing: 1.4px;
+    padding: 8px 13px;
+    cursor: pointer;
+    transition: border-color .15s, background .15s, color .15s;
+  }
+  .btn:hover { border-color: #3d596b; background: #12202b; }
+  .btn.on { border-color: var(--accent); color: #ffe0d8; background: #2a1516; }
+  .time {
+    margin-left: auto;
+    color: var(--muted);
+    font-size: 11px;
+    letter-spacing: 1.2px;
+  }
+  .cards {
+    width: min(100%, 1000px);
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .card {
+    border: 1px solid var(--line);
+    background: linear-gradient(180deg, rgba(13,20,28,0.94), rgba(8,13,18,0.94));
+    padding: 13px 15px 14px;
+  }
+  .tag {
+    display: inline-block;
+    font-size: 9px;
+    letter-spacing: 2.4px;
+    color: var(--accent);
+    margin-bottom: 6px;
+  }
+  .card h2 {
+    margin: 0 0 6px;
+    font-size: 14px;
+    letter-spacing: 1.4px;
+    color: #eef4f7;
+  }
+  .card p {
+    margin: 0;
+    color: #93a8b6;
+    font-size: 11px;
+    line-height: 1.6;
+  }
+  .card b { color: #e2edf3; font-weight: 700; }
+  .card .good { color: var(--green); }
+  .hint {
+    color: #5f7484;
+    font-size: 10px;
+    letter-spacing: 1.1px;
+    text-align: center;
+    line-height: 1.8;
+  }
+  .hint b { color: #9db2c0; }
+  @media (max-width: 720px) {
+    .cards { grid-template-columns: 1fr; }
+    .time { width: 100%; margin-left: 0; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="eyebrow">SALA DE PROJEÇÃO · ARQUIVO 07</div>
+  <h1>DELEGACIA &amp; QUIMERA MUTANTE</h1>
+  <p>Plano geral da sala de evidências, detalhe da criatura e suprimentos disponíveis.</p>
+</header>
+
+<div class="stage">
+  <canvas id="screen" width="960" height="540"></canvas>
+</div>
+
+<div class="controls">
+  <button class="btn on" id="play">PAUSAR</button>
+  <button class="btn" id="zoom">APROXIMAR</button>
+  <button class="btn" id="restart">REINICIAR</button>
+  <div class="time" id="time">0.0 s</div>
+</div>
+
+<div class="cards">
+  <div class="card">
+    <span class="tag">O LOCAL</span>
+    <h2>DELEGACIA DE GUARANNAPUAVA</h2>
+    <p>A sala de evidências virou covil. A cela 3 foi arrombada por dentro e o corpo do plantonista ficou no corredor. <b>Três caixotes</b> e dois carregadores de munição ainda estão no salão.</p>
+  </div>
+  <div class="card">
+    <span class="tag">A AMEAÇA</span>
+    <h2>QUIMERA MUTANTE</h2>
+    <p><b>2,5 m · 620 PV.</b> Acorda quando você se aproxima ou atira. Ataca com a garra direita, investe a média distância e usa a cauda como foice. O ponto fraco é o tórax exposto.</p>
+  </div>
+  <div class="card">
+    <span class="tag">O DROP</span>
+    <h2>SORO DA QUIMERA</h2>
+    <p><span class="good">+20 de vida máxima</span> · cura total · <b>+24 munições 9mm</b> · <b>+6 cartuchos 12</b> · <b>+1 erva</b>. A glândula torácica concentra o soro; o drop é garantido na primeira morte.</p>
+  </div>
+  <div class="card">
+    <span class="tag">MUNIÇÃO NO LOCAL</span>
+    <h2>SUPRIMENTOS DE ENTRADA</h2>
+    <p><b>24 balas 9mm</b> e <b>6 cartuchos</b> no chão do salão. Os caixotes rendem <b>16 balas</b>, <b>6 cartuchos</b> e <b>1 erva</b>. Com o armário de evidências, a conta passa de 60 balas.</p>
+  </div>
+</div>
+
+<div class="hint"><b>ESPAÇO</b> pausa · <b>Z</b> aproxima · <b>R</b> reinicia · a criatura alterna rugido, garra e investida</div>
+
+<script src="js/engine.js"></script>
+<script src="js/lore.js"></script>
+<script src="js/rooms.js"></script>
+<script src="js/world.js"></script>
+<script>
+(function () {
+  var def = ROOMS.delegacia;
+  var canvas = document.getElementById('screen');
+  var ctx = canvas.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
+
+  var W = 960, H = 540;
+  VIEW_W = W;
+  VIEW_H = H;
+
+  var room = {
+    id: 'delegacia', def: def, w: def.w, h: def.h, theme: def.theme,
+    dark: def.dark, rain: false, walls: def.walls, solids: [],
+    props: def.props || [], breakables: [], doors: def.doors || [],
+    items: def.items || [], notes: def.notes || [], enemies: [],
+    interacts: def.interacts || [], lights: def.lights || [], blood: [], base: null
+  };
+  var i, k;
+  for (i = 0; i < room.walls.length; i++) {
+    var wl = room.walls[i];
+    room.solids.push({ x: wl[0], y: wl[1], w: wl[2], h: wl[3] });
+  }
+  for (i = 0; i < room.props.length; i++) {
+    var pr = room.props[i];
+    if (pr.breakable) {
+      var br = {};
+      for (k in pr) br[k] = pr[k];
+      br.hp = pr.hp || 4;
+      br.broken = false;
+      room.breakables.push(br);
+    }
+    if (pr.solid) room.solids.push({ x: pr.x, y: pr.y, w: pr.w, h: pr.h });
+  }
+
+  var base = Art.buildBase(room);
+
+  var scene = document.createElement('canvas');
+  scene.width = W;
+  scene.height = H;
+  var sctx = scene.getContext('2d');
+  sctx.imageSmoothingEnabled = false;
+
+  var lightCanvas = document.createElement('canvas');
+  lightCanvas.width = W;
+  lightCanvas.height = H;
+  var lctx = lightCanvas.getContext('2d');
+
+  var st = { t: 0, playing: true, zoom: false, last: 0 };
+  var chimera = {
+    type: 'chimera', x: 720, y: 250, hw: 17, hh: 16,
+    aim: Math.PI, walkT: 0, seed: 1.3, awake: true, flash: 0,
+    atkWind: 0, windup: 0.58, charging: false, dash: 0, roarT: 0,
+    dead: false, hp: 620, maxhp: 620, form: 'chimera', moving: false
+  };
+  var thayla = {
+    x: 468, y: 438, aim: 0, face: 1, hp: 100, maxhp: 100,
+    moving: false, walkT: 0, inv: 0, dodge: 0, muzzle: 0,
+    mounted: false, dead: false, pounce: false
+  };
+  thayla.aim = Math.atan2(chimera.y - thayla.y, chimera.x - thayla.x);
+  thayla.face = Math.cos(thayla.aim) >= 0 ? 1 : -1;
+
+  function punchLight(x, y, r, alpha) {
+    var grd = lctx.createRadialGradient(x, y, 2, x, y, r);
+    grd.addColorStop(0, 'rgba(0,0,0,' + alpha + ')');
+    grd.addColorStop(0.55, 'rgba(0,0,0,' + (alpha * 0.6) + ')');
+    grd.addColorStop(1, 'rgba(0,0,0,0)');
+    lctx.fillStyle = grd;
+    lctx.beginPath();
+    lctx.arc(x, y, r, 0, TAU);
+    lctx.fill();
+  }
+
+  function hexA(hex, a) {
+    var r = parseInt(hex.substr(1, 2), 16) || 200;
+    var g2 = parseInt(hex.substr(3, 2), 16) || 220;
+    var b = parseInt(hex.substr(5, 2), 16) || 255;
+    return 'rgba(' + r + ',' + g2 + ',' + b + ',' + a + ')';
+  }
+
+  function drawLighting(g, px, py, aim, e) {
+    lctx.setTransform(1, 0, 0, 1, 0, 0);
+    lctx.globalCompositeOperation = 'source-over';
+    lctx.clearRect(0, 0, W, H);
+    lctx.fillStyle = 'rgba(3,5,9,' + def.dark + ')';
+    lctx.fillRect(0, 0, W, H);
+    lctx.globalCompositeOperation = 'destination-out';
+
+    punchLight(px, py, 100, 0.95);
+    var cone = lctx.createRadialGradient(px, py, 6, px, py, 210);
+    cone.addColorStop(0, 'rgba(0,0,0,0.92)');
+    cone.addColorStop(0.5, 'rgba(0,0,0,0.62)');
+    cone.addColorStop(1, 'rgba(0,0,0,0)');
+    lctx.fillStyle = cone;
+    lctx.beginPath();
+    lctx.moveTo(px, py);
+    lctx.arc(px, py, 190, aim - 0.48, aim + 0.48);
+    lctx.closePath();
+    lctx.fill();
+
+    for (var i = 0; i < room.lights.length; i++) {
+      punchLight(room.lights[i].x, room.lights[i].y, room.lights[i].r, 0.9);
+    }
+    punchLight(e.x, e.y - 18, 96, 0.5);
+
+    lctx.globalCompositeOperation = 'source-over';
+    g.drawImage(lightCanvas, 0, 0);
+
+    g.globalCompositeOperation = 'lighter';
+    for (var j = 0; j < room.lights.length; j++) {
+      var L = room.lights[j];
+      var grd = g.createRadialGradient(L.x, L.y, 2, L.x, L.y, L.r * 0.8);
+      grd.addColorStop(0, hexA(L.c, 0.12));
+      grd.addColorStop(1, hexA(L.c, 0));
+      g.fillStyle = grd;
+      g.beginPath();
+      g.arc(L.x, L.y, L.r * 0.8, 0, TAU);
+      g.fill();
+    }
+    var red = g.createRadialGradient(e.x, e.y - 18, 2, e.x, e.y - 18, 70);
+    red.addColorStop(0, 'rgba(210,50,60,0.16)');
+    red.addColorStop(1, 'rgba(210,50,60,0)');
+    g.fillStyle = red;
+    g.beginPath();
+    g.arc(e.x, e.y - 18, 70, 0, TAU);
+    g.fill();
+    g.globalCompositeOperation = 'source-over';
+  }
+
+  function drawDoorFrames(g) {
+    for (var i = 0; i < room.doors.length; i++) {
+      var d = room.doors[i];
+      fillRect(g, d.x, d.y, d.w, d.h, '#0a0d11');
+      fillRect(g, d.x + 2, d.y + 2, d.w - 4, d.h - 4, '#222b34');
+      if (d.w > d.h) {
+        fillRect(g, d.x, d.y, d.w, 3, '#39434d');
+        fillRect(g, d.x, d.y + d.h - 3, d.w, 3, '#39434d');
+        fillRect(g, d.x + d.w * 0.48, d.y + 4, 3, d.h - 8, '#141a20');
+        fillCircle(g, d.x + d.w * 0.42, d.y + d.h / 2, 1.6, '#9aa4ac');
+      } else {
+        fillRect(g, d.x, d.y, 3, d.h, '#39434d');
+        fillRect(g, d.x + d.w - 3, d.y, 3, d.h, '#39434d');
+        fillRect(g, d.x + 4, d.y + d.h * 0.48, d.w - 8, 3, '#141a20');
+        fillCircle(g, d.x + d.w / 2, d.y + d.h * 0.42, 1.6, '#9aa4ac');
+      }
+      fillCircle(g, d.x + d.w - 5, d.y + 5, 2, '#4ad07a');
+    }
+  }
+
+  function drawAmmo(g, x, y, type) {
+    if (type === 'ammo9') {
+      fillRect(g, x - 4, y - 3, 8, 6, '#4a5142');
+      fillRect(g, x - 3, y - 2, 6, 4, '#6a7358');
+      fillRect(g, x - 3, y - 2, 6, 1, '#c8c070');
+    } else if (type === 'shell') {
+      fillRect(g, x - 4, y - 3, 8, 6, '#5a2a2a');
+      fillRect(g, x - 3, y - 2, 2, 4, '#c04a3a');
+      fillRect(g, x - 0.5, y - 2, 2, 4, '#c04a3a');
+      fillRect(g, x + 2, y - 2, 2, 4, '#c04a3a');
+    } else if (type === 'herb') {
+      fillCircle(g, x, y, 4, '#3f8a4a');
+      fillCircle(g, x - 2, y - 2, 2.4, '#6ad06a');
+      fillCircle(g, x + 2, y + 1, 2.2, '#56b060');
+    }
+  }
+
+  function drawScene(t) {
+    sctx.clearRect(0, 0, W, H);
+    sctx.drawImage(base, 0, 0);
+    drawDoorFrames(sctx);
+
+    /* sangue e marcas do confronto */
+    sctx.globalAlpha = 0.45;
+    fillEllipse(sctx, 528, 438, 15, 5, '#5a1010');
+    fillEllipse(sctx, 600, 300, 9, 3, '#4a0c0c');
+    fillEllipse(sctx, 690, 274, 12, 4, '#5a1010');
+    sctx.globalAlpha = 1;
+
+    /* suprimentos no chão */
+    var it;
+    for (var i = 0; i < room.items.length; i++) {
+      it = room.items[i];
+      if (it.t !== 'ammo9' && it.t !== 'shell' && it.t !== 'herb') continue;
+      sctx.globalAlpha = 0.16 + 0.06 * Math.sin(t * 4 + i);
+      fillCircle(sctx, it.x, it.y, 9, it.t === 'herb' ? '#6ad06a' : '#c8d8e8');
+      sctx.globalAlpha = 1;
+      drawAmmo(sctx, it.x, it.y + Math.sin(t * 2.4 + i) * 1.2, it.t);
+    }
+
+    chimera.walkT = t * 0.55;
+    chimera.aim = Math.atan2(thayla.y - chimera.y, thayla.x - chimera.x);
+    var phase = t % 9;
+    chimera.roarT = phase > 4.6 && phase < 5.7 ? 5.7 - phase : 0;
+    chimera.charging = phase > 5.8 && phase < 6.5;
+    chimera.atkWind = phase > 5.8 && phase < 6.5 ? 6.5 - phase : 0;
+    chimera.dash = phase > 6.5 && phase < 6.95 ? 0.45 : 0;
+
+    Art.drawChimera(sctx, chimera, t);
+    Art.drawThayla(sctx, thayla, t, { aiming: true });
+    drawLighting(sctx, thayla.x, thayla.y, thayla.aim, chimera);
+
+    /* vinheta */
+    var vg = sctx.createRadialGradient(W / 2, H / 2, H * 0.36, W / 2, H / 2, H * 0.92);
+    vg.addColorStop(0, 'rgba(0,0,0,0)');
+    vg.addColorStop(1, 'rgba(0,0,0,0.55)');
+    sctx.fillStyle = vg;
+    sctx.fillRect(0, 0, W, H);
+  }
+
+  function drawHud(t) {
+    ctx.save();
+
+    var top = ctx.createLinearGradient(0, 0, 0, 120);
+    top.addColorStop(0, 'rgba(3,6,10,0.82)');
+    top.addColorStop(1, 'rgba(3,6,10,0)');
+    ctx.fillStyle = top;
+    ctx.fillRect(0, 0, W, 120);
+
+    text(ctx, 'DELEGACIA DE GUARANNAPUAVA', 26, 36, 18, '#e6eef3', 'left', true);
+    text(ctx, 'SALA DE EVIDÊNCIAS · 02:14', 26, 56, 10, '#8fa6b8', 'left');
+    text(ctx, 'AMEAÇA ATIVA', 934, 32, 10, '#e07a6a', 'right', true);
+    text(ctx, 'ELIMINAR A QUIMERA', 934, 52, 13, '#f0d8d0', 'right', true);
+
+    /* painel de munição */
+    fillRect(ctx, 24, 462, 286, 58, 'rgba(4,8,12,0.84)');
+    strokeRect(ctx, 24, 462, 286, 58, 'rgba(90,120,140,0.35)', 1);
+    text(ctx, 'MUNIÇÃO', 38, 482, 9, '#7f95a5', 'left', true);
+    text(ctx, '9MM', 38, 504, 10, '#8fa6b8', 'left');
+    text(ctx, '36', 82, 505, 17, '#e8d8a0', 'left', true);
+    text(ctx, '12GA', 128, 504, 10, '#8fa6b8', 'left');
+    text(ctx, '06', 172, 505, 17, '#e8d8a0', 'left', true);
+    text(ctx, 'CAIXAS 03 · CARGAS 02', 220, 504, 9, '#8fd8b0', 'left');
+
+    /* barra da quimera */
+    var bw = 300, bx = W / 2 - bw / 2, by = 494;
+    text(ctx, 'QUIMERA MUTANTE', W / 2, by - 8, 10, '#e8a0a0', 'center', true);
+    fillRect(ctx, bx - 1, by - 1, bw + 2, 9, 'rgba(0,0,0,0.78)');
+    fillRect(ctx, bx, by, bw, 7, '#3a1016');
+    fillRect(ctx, bx, by, bw, 3, '#b03a3a');
+    fillRect(ctx, bx, by, bw, 1, '#e06a5a');
+    text(ctx, '620 / 620', W / 2, by + 20, 9, '#b98a8a', 'center');
+
+    /* detalhe da criatura */
+    var ix = 690, iy = 340, iw = 242, ih = 172;
+    ctx.fillStyle = 'rgba(5,8,12,0.94)';
+    ctx.fillRect(ix, iy, iw, ih);
+    ctx.strokeStyle = 'rgba(120,70,70,0.55)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(ix + 0.5, iy + 0.5, iw - 1, ih - 1);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(ix + 1, iy + 1, iw - 2, ih - 2);
+    ctx.clip();
+    var det = ctx.createRadialGradient(ix + iw / 2, iy + ih * 0.55, 10, ix + iw / 2, iy + ih * 0.55, 120);
+    det.addColorStop(0, 'rgba(80,24,32,0.32)');
+    det.addColorStop(1, 'rgba(5,8,12,0)');
+    ctx.fillStyle = det;
+    ctx.fillRect(ix, iy, iw, ih);
+    ctx.translate(ix + iw / 2 + 4, iy + ih - 24);
+    ctx.scale(2.9, 2.9);
+    var detE = {
+      type: 'chimera', x: 0, y: 0, hw: 17, hh: 16, aim: Math.PI,
+      walkT: t * 0.55, seed: 1.3, awake: true, flash: 0,
+      atkWind: chimera.atkWind, windup: 0.58, charging: chimera.charging,
+      dash: chimera.dash, roarT: chimera.roarT, dead: false,
+      hp: 620, maxhp: 620, form: 'chimera', moving: false
+    };
+    Art.drawChimera(ctx, detE, t);
+    ctx.restore();
+    var bottom = ctx.createLinearGradient(0, iy + ih - 52, 0, iy + ih);
+    bottom.addColorStop(0, 'rgba(5,8,12,0)');
+    bottom.addColorStop(1, 'rgba(5,8,12,0.92)');
+    ctx.fillStyle = bottom;
+    ctx.fillRect(ix + 1, iy + ih - 52, iw - 2, 51);
+    text(ctx, 'DETALHE · QUIMERA', ix + 12, iy + 16, 9, '#e07a6a', 'left', true);
+    text(ctx, '2,5 m · 620 PV', ix + 12, iy + ih - 12, 10, '#e8d8c8', 'left', true);
+    text(ctx, 'GARRA · INVESTIDA · CAUDA', ix + iw - 12, iy + ih - 12, 8, '#9aa8b2', 'right');
+
+    ctx.restore();
+  }
+
+  function frame(now) {
+    var dt = Math.min((now - (st.last || now)) / 1000, 0.05);
+    st.last = now;
+    if (st.playing) st.t += dt;
+
+    drawScene(st.t);
+
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.imageSmoothingEnabled = false;
+    ctx.clearRect(0, 0, W, H);
+    if (st.zoom) {
+      var sw = 560, sh = 315;
+      var sx = clamp(chimera.x - sw / 2, 0, W - sw);
+      var sy = clamp(chimera.y - 50 - sh / 2, 0, H - sh);
+      ctx.drawImage(scene, sx, sy, sw, sh, 0, 0, W, H);
+    } else {
+      ctx.drawImage(scene, 0, 0);
+    }
+    drawHud(st.t);
+
+    document.getElementById('time').textContent = st.t.toFixed(1) + ' s';
+    requestAnimationFrame(frame);
+  }
+
+  var playBtn = document.getElementById('play');
+  var zoomBtn = document.getElementById('zoom');
+  var restartBtn = document.getElementById('restart');
+
+  function sync() {
+    playBtn.textContent = st.playing ? 'PAUSAR' : 'REPRODUZIR';
+    playBtn.classList.toggle('on', st.playing);
+    zoomBtn.classList.toggle('on', st.zoom);
+    zoomBtn.textContent = st.zoom ? 'PLANO GERAL' : 'APROXIMAR';
+  }
+
+  playBtn.addEventListener('click', function () {
+    st.playing = !st.playing;
+    sync();
+  });
+  zoomBtn.addEventListener('click', function () {
+    st.zoom = !st.zoom;
+    sync();
+  });
+  restartBtn.addEventListener('click', function () {
+    st.t = 0;
+    st.playing = true;
+    sync();
+  });
+
+  window.addEventListener('keydown', function (e) {
+    if (e.code === 'Space') {
+      e.preventDefault();
+      playBtn.click();
+    } else if (e.code === 'KeyZ') {
+      zoomBtn.click();
+    } else if (e.code === 'KeyR') {
+      restartBtn.click();
+    }
+  });
+
+  var params = new URLSearchParams(window.location.search);
+  if (params.get('zoom') === '1') st.zoom = true;
+  if (params.get('pause') === '1') st.playing = false;
+  if (params.has('t')) st.t = Math.max(0, parseFloat(params.get('t')) || 0);
+  sync();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

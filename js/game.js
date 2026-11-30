@@ -88,7 +88,8 @@ function itemName(t) {
   return {
     ammo9: 'Munição 9mm', shell: 'Cartuchos 12', herb: 'Erva medicinal',
     keycard: 'Cartão R.P.D.', key_farmacia: 'Chave da Farmácia',
-    reagent: 'Reagente A-3', core: 'Núcleo da Rainha', blood: 'Sangue S-0'
+    reagent: 'Reagente A-3', core: 'Núcleo da Rainha', blood: 'Sangue S-0',
+    serum: 'Soro da Quimera'
   }[t] || 'Item';
 }
 
@@ -99,6 +100,7 @@ function makeEnemy(type, x, y, uid, mutateChance) {
     tick: { hp: 24, speed: 60, dmg: 5, reach: 9, windup: 0.16, hw: 4, hh: 3 },
     spitter: { hp: 90, speed: 24, dmg: 9, reach: 14, windup: 0.62, hw: 7, hh: 6 },
     brute: { hp: 320, speed: 22, dmg: 22, reach: 20, windup: 0.58, hw: 11, hh: 11 },
+    chimera: { hp: 620, speed: 30, dmg: 26, reach: 30, windup: 0.58, hw: 17, hh: 16 },
     queen: { hp: 600, speed: 22, dmg: 14, reach: 28, windup: 0.5, hw: 20, hh: 14 },
     raul: { hp: 1200, speed: 54, dmg: 16, reach: 16, windup: 0.35, hw: 6, hh: 7 }
   }[type] || { hp: 100, speed: 24, dmg: 10, reach: 14, windup: 0.34, hw: 6, hh: 7 };
@@ -112,6 +114,7 @@ function makeEnemy(type, x, y, uid, mutateChance) {
     dead: false, deadT: 0, awake: false, touchCd: 0,
     stepCd: rand(0.2, 0.6), groanCd: rand(2.5, 5),
     dash: 0, dashDir: 0, wind: 0, acidCd: 3.5, spawnCd: 6, kneeling: false,
+    roarT: 0, chargeCd: 0, tail: 0,
     mutateChance: mutateChance === undefined ? (type === 'brute' ? 0.4 : 0) : mutateChance,
     transformPending: false, transformT: 0, transformed: false, charging: false,
     form: 'human', transforming: false
@@ -228,6 +231,12 @@ function loadRoom(id, pos) {
       flags.raul_fight = true;
     }
     room.enemies.push(raul);
+  }
+  if (id === 'delegacia' && flags.chimera_dead && !ws.taken.chimera_loot) {
+    room.items.push({
+      t: 'serum', x: ws.chimeraX || 720, y: ws.chimeraY || 250,
+      take: true, uid: 'chimera_loot', bob: 0
+    });
   }
 
   if (!baseCache[id]) baseCache[id] = Art.buildBase(room);
@@ -474,6 +483,10 @@ function damagePlayer(n, sx, sy) {
 
 function hurtEnemy(e, dmg, vx, vy) {
   if (e.dead) return;
+  if (e.invuln) {
+    e.flash = Math.max(e.flash, 0.05);
+    return;
+  }
   e.hp -= dmg;
   e.flash = 0.09;
   e.stun = Math.max(e.stun, 0.07);
@@ -493,14 +506,17 @@ function hurtEnemy(e, dmg, vx, vy) {
   if (e.hp <= 0) killEnemy(e);
 }
 
+var RAUL_TRANSFORM_TIME = 2.7;
+
 function applyRaulMonster(e, silent) {
   e.form = 'monster';
   e.transformed = true;
   e.transforming = false;
+  e.invuln = false;
   e.maxhp = 900;
   e.hp = 900;
   e.hw = 12;
-  e.hh = 12;
+  e.hh = 14;
   e.speed = 66;
   e.dmg = 24;
   e.reach = 23;
@@ -515,16 +531,56 @@ function maybeTransformRaul(e) {
   if (flags.raul_transformed) return;
   flags.raul_transformed = true;
   flags.raul_fight = false;
-  applyRaulMonster(e, false);
+  e.transforming = true;
+  e.transformTime = RAUL_TRANSFORM_TIME;
+  e.transformT = RAUL_TRANSFORM_TIME;
+  e.transformBurst = false;
+  e.invuln = true;
+  e.dash = 0;
+  e.wind = 0;
+  e.moving = false;
   Sfx.mutate();
-  bloodBurst(e.x, e.y, 18, '#784078');
-  addBlood(e.x, e.y, 16);
-  shake = Math.max(shake, 9);
+  bloodBurst(e.x, e.y, 8, '#784078');
+  shake = Math.max(shake, 5);
   setObjective(LORE.objectives.raul_monster);
   showToast('RAUL ESTÁ MUDANDO...');
-  dialogueStart(LORE.dialogue.raul_transform, function () {
+}
+
+function updateRaulTransform(e, dt) {
+  var total = e.transformTime || RAUL_TRANSFORM_TIME;
+  e.transformT -= dt;
+  e.moving = false;
+  var p = clamp(1 - e.transformT / total, 0, 1);
+
+  if (Math.random() < dt * 14) {
+    bloodBurst(e.x + rand(-6, 6), e.y - rand(0, 14), 1, '#7a2a7a');
+  }
+  shake = Math.max(shake, 1.5 + p * 5);
+
+  if (!e.transformBurst && p >= 0.42) {
+    e.transformBurst = true;
+    applyRaulMonster(e, true);
+    e.transforming = true;
+    e.transformTime = total;
+    e.transformT = Math.max(0.01, total * (1 - 0.42));
+    e.invuln = true;
+    Sfx.roar();
+    bloodBurst(e.x, e.y, 26, '#8a2a7a');
+    addBlood(e.x, e.y, 18);
+    shake = Math.max(shake, 12);
+  }
+
+  if (e.transformT <= 0) {
+    e.transforming = false;
+    e.invuln = false;
+    e.flash = 0.25;
+    e.atkCd = 0.9;
+    e.acidCd = 2.4;
     flags.raul_fight = true;
-  });
+    dialogueStart(LORE.dialogue.raul_transform, function () {
+      flags.raul_fight = true;
+    });
+  }
 }
 
 function killEnemy(e) {
@@ -558,6 +614,17 @@ function killEnemy(e) {
     room.items.push({ t: 'core', x: e.x, y: e.y, take: true, uid: 'core_drop', bob: 0 });
     setObjective('Leve o núcleo ao laboratório subterrâneo.');
     dialogueStart([{ who: 'THAYLA', text: 'O núcleo está na minha mão. Pulsando. Ainda vivo.' }]);
+  }
+
+  if (e.type === 'chimera') {
+    flags.chimera_dead = true;
+    if (world.delegacia) {
+      world.delegacia.chimeraX = e.x;
+      world.delegacia.chimeraY = e.y;
+    }
+    room.items.push({ t: 'serum', x: e.x, y: e.y, take: true, uid: 'chimera_loot', bob: 0 });
+    Sfx.chimeraRoar();
+    showToast('QUIMERA ABATIDA — RECOLHA O SORO');
   }
 }
 
@@ -778,6 +845,93 @@ function updateBasicEnemy(e, dt) {
   }
 }
 
+function updateChimera(e, dt) {
+  e.atkCd = Math.max(0, e.atkCd - dt);
+  e.chargeCd = Math.max(0, (e.chargeCd || 0) - dt);
+  e.touchCd = Math.max(0, e.touchCd - dt);
+  var d = dist(e.x, e.y, player.x, player.y);
+
+  if (!e.awake) {
+    if (d < 205 || e.flash > 0) {
+      e.awake = true;
+      e.roarT = 1.15;
+      e.atkCd = 1.3;
+      e.chargeCd = 1.4;
+      Sfx.chimeraRoar();
+      shake = Math.max(shake, 8);
+      showToast('QUIMERA MUTANTE — NÃO DEIXE ELA CHEGAR PERTO');
+    } else {
+      return;
+    }
+  }
+
+  if (e.roarT > 0) {
+    e.roarT -= dt;
+    e.moving = false;
+    return;
+  }
+  if (e.stun > 0) return;
+
+  if (e.dash > 0) {
+    e.dash = Math.max(0, e.dash - dt);
+    moveWithCollision(e, Math.cos(e.dashDir) * e.speed * 4.2 * dt,
+      Math.sin(e.dashDir) * e.speed * 4.2 * dt);
+    if (dist(e.x, e.y, player.x, player.y) < e.reach + 8 && e.touchCd <= 0) {
+      damagePlayer(e.dmg + 4, e.x, e.y);
+      e.touchCd = 1.1;
+    }
+    return;
+  }
+
+  if (e.atkWind > 0) {
+    e.atkWind -= dt;
+    if (e.atkWind <= 0) {
+      if (e.charging) {
+        e.dash = 0.42;
+        e.dashDir = e.aim;
+        e.charging = false;
+        Sfx.roar();
+        shake = Math.max(shake, 5);
+      } else if (dist(e.x, e.y, player.x, player.y) < e.reach + 13) {
+        damagePlayer(e.dmg, e.x, e.y);
+      }
+      e.atkCd = 1.15;
+    }
+    return;
+  }
+
+  if (d < e.reach + 4) {
+    if (e.atkCd <= 0) {
+      e.atkWind = 0.5;
+      Sfx.growl();
+    }
+    return;
+  }
+
+  if (d > 95 && d < 225 && e.chargeCd <= 0 && e.atkCd <= 0) {
+    e.atkWind = 0.68;
+    e.atkCd = 3.2;
+    e.chargeCd = 5.4;
+    e.charging = true;
+    Sfx.growl();
+    return;
+  }
+
+  var ang = Math.atan2(player.y - e.y, player.x - e.x) +
+    Math.sin(e.walkT * 2.1 + e.seed) * 0.14;
+  var sp = e.speed * (d < 72 ? 0.62 : 1);
+  moveWithCollision(e, Math.cos(ang) * sp * dt, Math.sin(ang) * sp * dt);
+
+  if (Math.random() < dt * 1.6 && d < 260) {
+    parts.push({
+      x: e.x + rand(-8, 8), y: e.y - rand(4, 18),
+      vx: rand(-6, 6), vy: rand(-14, -4),
+      life: rand(0.3, 0.6), max: 0.6, r: rand(0.5, 1.1),
+      c: 'rgba(190,60,70,0.8)', grav: 8, shape: 'dot'
+    });
+  }
+}
+
 function spawnTicks(e) {
   for (var i = 0; i < 2; i++) {
     var t = makeEnemy('tick', e.x + rand(-26, 26), e.y + rand(-16, 16), null);
@@ -908,9 +1062,10 @@ function raulSpit(e) {
 }
 
 function updateRaul(e, dt) {
-  if (!flags.raul_fight) return;
+  if (!flags.raul_fight) { e.moving = false; return; }
   var monster = e.form === 'monster';
   var d = dist(e.x, e.y, player.x, player.y);
+  e.moving = d > 46 || e.dash > 0 || e.wind > 0;
   e.atkCd = Math.max(0, e.atkCd - dt);
   e.touchCd = Math.max(0, e.touchCd - dt);
   e.acidCd -= dt;
@@ -969,8 +1124,10 @@ function updateEnemies(dt) {
     e.aim = Math.atan2(player.y - e.y, player.x - e.x);
     e.walkT += dt;
 
+    if (e.type === 'raul' && e.transforming) { updateRaulTransform(e, dt); continue; }
     if (e.type === 'queen') { updateQueen(e, dt); continue; }
     if (e.type === 'raul') { updateRaul(e, dt); continue; }
+    if (e.type === 'chimera') { updateChimera(e, dt); separate(e); continue; }
     if (e.type === 'spitter') { updateSpitter(e, dt); separate(e); continue; }
 
     updateBasicEnemy(e, dt);
@@ -1288,6 +1445,16 @@ function takeItem(it) {
     inv.herb++;
     Sfx.pickup();
     showToast('+ ERVA MEDICINAL');
+  } else if (it.t === 'serum') {
+    player.maxhp += 20;
+    player.hp = player.maxhp;
+    inv.ammo9 += 24;
+    inv.shell += 6;
+    inv.herb++;
+    flags.chimera_serum = true;
+    Sfx.heal();
+    Sfx.pickup();
+    showToast('SORO DA QUIMERA · +20 VIDA MÁX · +24 MUNIÇÃO · +6 CARTUCHOS · +1 ERVA');
   } else {
     giveKey(it.t);
     Sfx.key();
@@ -1337,6 +1504,7 @@ function saveGame() {
     persistMutatedEnemies();
     var data = {
       v: 1, roomId: roomId, x: player.x, y: player.y, hp: player.hp,
+      maxhp: player.maxhp,
       mounted: !!player.mounted,
       flags: flags, inv: inv, docs: docs, objective: objective, world: world,
       visitedRooms: visitedRooms
@@ -1376,7 +1544,8 @@ function loadGame() {
     docs = data.docs || {};
     visitedRooms = data.visitedRooms || {};
     pauseUI = null;
-    player.hp = data.hp || 100;
+    player.maxhp = data.maxhp || 100;
+    player.hp = data.hp || player.maxhp;
     objective = data.objective || LORE.objectives.start;
     player.dead = false;
     setMounted(!!data.mounted && !!flags.mount, true);
@@ -1416,6 +1585,7 @@ function newGame() {
   pauseUI = null;
   baseCache = {};
   inv = { ammo9: 12, shell: 0, herb: 0, weapon: 'gun', shotgun: false };
+  player.maxhp = 100;
   player.hp = 100;
   player.dead = false;
   player.inv = 0;
@@ -1433,7 +1603,7 @@ function newGame() {
 function retry() {
   state = 'play';
   player.dead = false;
-  player.hp = Math.max(60, player.hp);
+  player.hp = Math.max(Math.ceil(player.maxhp * 0.6), player.hp);
   player.inv = 1.6;
   player.hurt = 0;
   bullets.length = 0;
@@ -1455,6 +1625,7 @@ function backToTitle() {
   titleMenu = 0;
   pauseUI = null;
   ending = null;
+  letter = null;
   dlg = null;
   doc = null;
   keypadUI = null;
@@ -1669,6 +1840,7 @@ function update(dt) {
     case 'choice': updateChoice(dt); break;
     case 'dead': updateDead(dt); break;
     case 'ending': updateEnding(dt); break;
+    case 'letter': updateLetter(dt); break;
   }
 
   if (!trans && fadeA > 0) {

@@ -268,6 +268,12 @@ var Sfx = (function () {
       tone(230, 0.12, 'square', 0.06, 92);
     },
     roar: function () { tone(110, 1.1, 'sawtooth', 0.2, 38); noise(0.8, 500, 0.6, 0.2); },
+    chimeraRoar: function () {
+      tone(74, 1.5, 'sawtooth', 0.22, 32);
+      tone(112, 1.1, 'square', 0.1, 44);
+      noise(1.1, 380, 0.7, 0.24);
+      voice(64, 1.2, 0.18, 38);
+    },
     alarm: function () { tone(880, 0.25, 'square', 0.07, 660); },
     inject: function () { tone(180, 0.5, 'sine', 0.12, 420); noise(0.3, 1500, 1, 0.08); },
     save: function () { tone(392, 0.12, 'triangle', 0.09); tone(523, 0.12, 'triangle', 0.09); tone(784, 0.4, 'triangle', 0.09); },

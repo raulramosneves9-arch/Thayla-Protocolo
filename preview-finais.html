@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>THAYLA — Prévia dos Finais</title>
+<style>
+  :root {
+    --bg: #05070a;
+    --panel: #0b1118;
+    --line: rgba(140, 175, 200, 0.22);
+    --ink: #d9e8f1;
+    --dim: #8fa7b6;
+    --accent: #9fe0c0;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    background:
+      radial-gradient(circle at 50% -10%, rgba(40, 90, 110, 0.22), transparent 55%),
+      var(--bg);
+    color: var(--ink);
+    font-family: Consolas, "Courier New", monospace;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 18px 14px 28px;
+    gap: 14px;
+  }
+  header { text-align: center; }
+  .eyebrow {
+    font-size: 11px;
+    letter-spacing: 4px;
+    color: var(--dim);
+    text-transform: uppercase;
+  }
+  h1 {
+    margin: 6px 0 4px;
+    font-size: clamp(18px, 3vw, 26px);
+    letter-spacing: 3px;
+    font-weight: 700;
+  }
+  .sub {
+    font-size: 12px;
+    color: var(--dim);
+    letter-spacing: 1px;
+  }
+
+  .tabs {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+    width: min(100%, 962px);
+  }
+  .tab {
+    flex: 1 1 220px;
+    max-width: 320px;
+    padding: 10px 14px;
+    background: linear-gradient(180deg, rgba(18, 28, 38, 0.9), rgba(8, 13, 19, 0.9));
+    border: 1px solid var(--line);
+    color: var(--dim);
+    font: inherit;
+    font-size: 12px;
+    letter-spacing: 1.4px;
+    text-align: left;
+    cursor: pointer;
+    transition: border-color .18s, color .18s, transform .18s, background .18s;
+  }
+  .tab span {
+    display: block;
+    margin-top: 3px;
+    font-size: 15px;
+    letter-spacing: 2px;
+    color: var(--ink);
+  }
+  .tab:hover { transform: translateY(-1px); border-color: rgba(159, 224, 192, 0.5); }
+  .tab.active {
+    color: var(--accent);
+    border-color: var(--accent);
+    background: linear-gradient(180deg, rgba(30, 60, 54, 0.55), rgba(8, 16, 18, 0.9));
+    box-shadow: 0 0 0 1px rgba(159, 224, 192, 0.15), 0 10px 30px -18px var(--accent);
+  }
+  .tab.active span { color: #eafff6; }
+
+  .stage {
+    position: relative;
+    width: min(100%, 962px);
+    border: 1px solid var(--line);
+    background: #000;
+    box-shadow: 0 24px 70px -30px rgba(0, 0, 0, 0.9);
+  }
+  .stage::before, .stage::after {
+    content: "";
+    position: absolute;
+    width: 14px; height: 14px;
+    border: 1px solid rgba(159, 224, 192, 0.5);
+    pointer-events: none;
+  }
+  .stage::before { top: -1px; left: -1px; border-right: 0; border-bottom: 0; }
+  .stage::after { bottom: -1px; right: -1px; border-left: 0; border-top: 0; }
+  canvas {
+    display: block;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+    background: #020407;
+  }
+
+  .controls {
+    width: min(100%, 962px);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    border: 1px solid var(--line);
+    background: var(--panel);
+  }
+  .btn {
+    background: rgba(20, 32, 42, 0.9);
+    border: 1px solid var(--line);
+    color: var(--ink);
+    font: inherit;
+    font-size: 12px;
+    letter-spacing: 1.4px;
+    padding: 8px 12px;
+    cursor: pointer;
+    transition: border-color .15s, color .15s, background .15s;
+  }
+  .btn:hover { border-color: rgba(159, 224, 192, 0.55); color: #eafff6; }
+  .btn.on { border-color: var(--accent); color: var(--accent); background: rgba(28, 56, 50, 0.5); }
+  .scrub { flex: 1 1 240px; display: flex; align-items: center; gap: 10px; }
+  input[type="range"] {
+    width: 100%;
+    accent-color: #9fe0c0;
+    background: transparent;
+    cursor: pointer;
+  }
+  .time {
+    min-width: 92px;
+    text-align: right;
+    font-size: 12px;
+    color: var(--dim);
+    letter-spacing: 1px;
+    font-variant-numeric: tabular-nums;
+  }
+  .hint {
+    font-size: 11px;
+    color: #718b9c;
+    letter-spacing: 1.4px;
+    text-align: center;
+  }
+  .hint b { color: #9ab2c2; font-weight: 400; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="eyebrow">Sala de projeção</div>
+  <h1>PRÉVIA DOS FINAIS</h1>
+  <div class="sub">Três desfechos, três curtas animados — sem assets externos.</div>
+</header>
+
+<div class="tabs" id="tabs"></div>
+
+<div class="stage">
+  <canvas id="screen" width="960" height="540"></canvas>
+</div>
+
+<div class="controls">
+  <button class="btn" id="play">PAUSAR</button>
+  <button class="btn" id="restart">REINICIAR</button>
+  <button class="btn on" id="loop">LOOP</button>
+  <button class="btn" id="speed">1×</button>
+  <button class="btn" id="letterBtn">VER CARTA</button>
+  <select class="btn" id="ord" aria-label="Ordem do final">
+    <option value="1">1º FINAL</option>
+    <option value="2">2º FINAL</option>
+    <option value="3">3º FINAL</option>
+  </select>
+  <div class="scrub">
+    <input type="range" id="seek" min="0" max="10" step="0.01" value="0">
+    <div class="time" id="time">0.0 / 0.0</div>
+  </div>
+</div>
+
+<div class="hint"><b>ESPAÇO</b> pausa · <b>R</b> reinicia · <b>L</b> carta · <b>← →</b> troca de final</div>
+
+<script src="js/engine.js"></script>
+<script src="js/lore.js"></script>
+<script src="js/world.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/endings.js"></script>
+<script>
+(function () {
+  var IDS = ['cure', 'shoot', 'leave'];
+  var LABELS = {
+    cure: ['FINAL 01', 'A CURA'],
+    shoot: ['FINAL 02', 'SILÊNCIO'],
+    leave: ['FINAL 03', 'CINZAS']
+  };
+  var ACCENTS = { cure: '#9fe0c0', shoot: '#e07a62', leave: '#9ab8cc' };
+
+  var canvas = document.getElementById('screen');
+  var ctx = canvas.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
+  var tabsEl = document.getElementById('tabs');
+  var playBtn = document.getElementById('play');
+  var restartBtn = document.getElementById('restart');
+  var loopBtn = document.getElementById('loop');
+  var speedBtn = document.getElementById('speed');
+  var letterBtn = document.getElementById('letterBtn');
+  var ordEl = document.getElementById('ord');
+  var seek = document.getElementById('seek');
+  var timeEl = document.getElementById('time');
+
+  var speeds = [1, 1.5, 2, 0.5];
+  var speedIndex = 0;
+  var loop = true;
+  var active = 'cure';
+  var holding = false;
+  var letterMode = false;
+  var states = {};
+  var letterStates = {};
+
+  IDS.forEach(function (id) {
+    states[id] = { t: 0, playing: true };
+    letterStates[id] = { t: 0, playing: true };
+  });
+
+  function total(id) { return Ending.total(id); }
+  function current() { return letterMode ? letterStates[active] : states[active]; }
+  function viewTotal() { return letterMode ? Ending.letterReveal(active) : total(active); }
+
+  function buildTabs() {
+    IDS.forEach(function (id) {
+      var b = document.createElement('button');
+      b.className = 'tab';
+      b.dataset.id = id;
+      b.innerHTML = LABELS[id][0] + '<span>' + LABELS[id][1] + '</span>';
+      b.addEventListener('click', function () { select(id); });
+      tabsEl.appendChild(b);
+    });
+  }
+
+  function select(id) {
+    active = id;
+    states[id].playing = true;
+    if (letterMode) {
+      letterStates[id].t = 0;
+      letterStates[id].playing = true;
+    }
+    playBtn.textContent = 'PAUSAR';
+    seek.max = viewTotal().toFixed(2);
+    syncTabs();
+    syncUI();
+  }
+
+  function syncTabs() {
+    var tabs = tabsEl.children;
+    for (var i = 0; i < tabs.length; i++) {
+      var on = tabs[i].dataset.id === active;
+      tabs[i].classList.toggle('active', on);
+      tabs[i].style.setProperty('--accent', ACCENTS[active]);
+    }
+    document.documentElement.style.setProperty('--accent', ACCENTS[active]);
+  }
+
+  function syncUI() {
+    var st = current();
+    var tt = viewTotal();
+    if (!holding) seek.value = clamp(st.t, 0, tt);
+    timeEl.textContent = st.t.toFixed(1) + ' / ' + tt.toFixed(1);
+    playBtn.textContent = st.playing ? 'PAUSAR' : 'REPRODUZIR';
+    loopBtn.classList.toggle('on', loop);
+    speedBtn.textContent = speeds[speedIndex] + '×';
+    letterBtn.textContent = letterMode ? 'VER ANIMAÇÃO' : 'VER CARTA';
+    letterBtn.classList.toggle('on', letterMode);
+    ordEl.style.display = letterMode ? '' : 'none';
+  }
+
+  function frame(now) {
+    var dt = Math.min((now - (frame.last || now)) / 1000, 0.05);
+    frame.last = now;
+
+    var st = current();
+    var tt = viewTotal();
+    if (st.playing) {
+      st.t += dt * speeds[speedIndex];
+      if (st.t >= tt) {
+        if (loop) {
+          st.t = tt + (st.t - tt);
+          if (st.t > tt + 1.1) st.t = 0;
+        } else {
+          st.t = tt;
+          st.playing = false;
+        }
+      }
+    }
+
+    ctx.setTransform(2, 0, 0, 2, 0, 0);
+    ctx.clearRect(0, 0, VIEW_W, VIEW_H);
+    if (letterMode) {
+      Ending.drawLetter(ctx, {
+        id: active, t: st.t, preview: true,
+        ordinal: parseInt(ordEl.value, 10) || 1
+      });
+    } else {
+      Ending.draw(ctx, { id: active, t: st.t, preview: true });
+    }
+
+    if (st.t > tt && loop) {
+      var a = clamp((st.t - tt) / 1.1, 0, 1);
+      ctx.fillStyle = 'rgba(2,4,7,' + a.toFixed(3) + ')';
+      ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+    }
+
+    syncUI();
+    requestAnimationFrame(frame);
+  }
+
+  playBtn.addEventListener('click', function () {
+    var st = current();
+    st.playing = !st.playing;
+    if (st.playing && st.t >= viewTotal()) st.t = 0;
+    syncUI();
+  });
+
+  restartBtn.addEventListener('click', function () {
+    var st = current();
+    st.t = 0;
+    st.playing = true;
+    syncUI();
+  });
+
+  loopBtn.addEventListener('click', function () {
+    loop = !loop;
+    syncUI();
+  });
+
+  speedBtn.addEventListener('click', function () {
+    speedIndex = (speedIndex + 1) % speeds.length;
+    syncUI();
+  });
+
+  letterBtn.addEventListener('click', function () {
+    letterMode = !letterMode;
+    holding = false;
+    var st = current();
+    st.t = 0;
+    st.playing = true;
+    syncUI();
+  });
+
+  ordEl.addEventListener('change', function () {
+    letterStates[active].t = 0;
+    letterStates[active].playing = true;
+    syncUI();
+  });
+
+  seek.addEventListener('input', function () {
+    holding = true;
+    current().t = parseFloat(seek.value) || 0;
+    syncUI();
+  });
+  seek.addEventListener('change', function () { holding = false; });
+
+  window.addEventListener('keydown', function (e) {
+    if (e.code === 'Space') {
+      e.preventDefault();
+      playBtn.click();
+    } else if (e.code === 'KeyR') {
+      restartBtn.click();
+    } else if (e.code === 'KeyL') {
+      letterBtn.click();
+    } else if (e.code === 'ArrowRight' || e.code === 'ArrowLeft') {
+      var i = IDS.indexOf(active);
+      i = (i + (e.code === 'ArrowRight' ? 1 : IDS.length - 1)) % IDS.length;
+      select(IDS[i]);
+    }
+  });
+
+  buildTabs();
+  var params = new URLSearchParams(window.location.search);
+  var initial = params.get('final');
+  if (IDS.indexOf(initial) < 0) initial = 'cure';
+  select(initial);
+  if (params.get('letter') === '1') {
+    letterMode = true;
+    if (params.has('ord')) ordEl.value = String(clamp(parseInt(params.get('ord'), 10) || 1, 1, 3));
+  }
+  if (params.has('t')) {
+    var start = clamp(parseFloat(params.get('t')) || 0, 0, viewTotal());
+    current().t = start;
+    if (params.get('pause') === '1') current().playing = false;
+  }
+  syncUI();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

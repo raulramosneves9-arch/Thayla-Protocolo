@@ -28,6 +28,10 @@ window.ROOMS = {
       { t: 'barrel', x: 420, y: 432, w: 20, h: 20, solid: true, fire: true },
       { t: 'crate', x: 330, y: 390, w: 34, h: 34, solid: true,
         breakable: true, crateId: 'rua_supplies', ammo: 8 },
+      { t: 'crate', x: 760, y: 420, w: 34, h: 34, solid: true,
+        breakable: true, crateId: 'rua_supplies_2', ammo: 4, loot: 'shell' },
+      { t: 'crate', x: 180, y: 430, w: 34, h: 34, solid: true,
+        breakable: true, crateId: 'rua_supplies_3', ammo: 1, loot: 'herb' },
       { t: 'body', x: 250, y: 344, w: 20, h: 8 },
       { t: 'trash', x: 70, y: 184, w: 22, h: 14 },
       { t: 'lamp', x: 300, y: 146, w: 6, h: 4 },
@@ -98,6 +102,10 @@ window.ROOMS = {
       { t: 'desk', x: 700, y: 360, w: 140, h: 52, solid: true },
       { t: 'crate', x: 558, y: 368, w: 34, h: 34, solid: true,
         breakable: true, crateId: 'delegacia_supplies', ammo: 8 },
+      { t: 'crate', x: 372, y: 438, w: 34, h: 34, solid: true,
+        breakable: true, crateId: 'delegacia_supplies_2', ammo: 16 },
+      { t: 'crate', x: 286, y: 438, w: 34, h: 34, solid: true,
+        breakable: true, crateId: 'delegacia_supplies_3', ammo: 6, loot: 'shell' },
       { t: 'bars', x: 60, y: 300, w: 200, h: 10, solid: true },
       { t: 'bars', x: 60, y: 300, w: 10, h: 140, solid: true },
       { t: 'bars', x: 250, y: 300, w: 10, h: 140, solid: true },
@@ -130,6 +138,8 @@ window.ROOMS = {
     items: [
       { t: 'ammo9', x: 360, y: 204, n: 10 },
       { t: 'ammo9', x: 762, y: 176, n: 8 },
+      { t: 'ammo9', x: 560, y: 470, n: 24 },
+      { t: 'shell', x: 604, y: 470, n: 6 },
       { t: 'herb', x: 120, y: 254 },
       { t: 'keycard', x: 726, y: 342, take: true },
       { t: 'key_farmacia', x: 900, y: 226, take: true }
@@ -137,12 +147,14 @@ window.ROOMS = {
 
     notes: [
       { id: 'senha', x: 508, y: 186 },
-      { id: 'carta', x: 820, y: 342 }
+      { id: 'carta', x: 820, y: 342 },
+      { id: 'contensao', x: 210, y: 262 }
     ],
 
     enemies: [
       { t: 'walker', x: 200, y: 442 },
-      { t: 'walker', x: 826, y: 300 }
+      { t: 'walker', x: 826, y: 300 },
+      { t: 'chimera', x: 720, y: 250 }
     ],
 
     interacts: [
@@ -179,6 +191,10 @@ window.ROOMS = {
       { t: 'bed', x: 220, y: 390, w: 96, h: 36, solid: true },
       { t: 'crate', x: 540, y: 390, w: 34, h: 34, solid: true,
         breakable: true, crateId: 'hospital_supplies', ammo: 10, loot: 'shell' },
+      { t: 'crate', x: 620, y: 440, w: 34, h: 34, solid: true,
+        breakable: true, crateId: 'hospital_supplies_2', ammo: 14 },
+      { t: 'crate', x: 140, y: 460, w: 34, h: 34, solid: true,
+        breakable: true, crateId: 'hospital_supplies_3', ammo: 1, loot: 'herb' },
       { t: 'body', x: 470, y: 220, w: 20, h: 8 }
     ],
 
@@ -246,6 +262,10 @@ window.ROOMS = {
         breakable: true, crateId: 'tunel_supplies_1', ammo: 12 },
       { t: 'crate', x: 740, y: 180, w: 34, h: 34, solid: true,
         breakable: true, crateId: 'tunel_supplies_2', ammo: 8, loot: 'shell' },
+      { t: 'crate', x: 300, y: 430, w: 34, h: 34, solid: true,
+        breakable: true, crateId: 'tunel_supplies_3', ammo: 14 },
+      { t: 'crate', x: 640, y: 120, w: 34, h: 34, solid: true,
+        breakable: true, crateId: 'tunel_supplies_4', ammo: 6, loot: 'shell' },
       { t: 'body', x: 650, y: 440, w: 20, h: 8 }
     ],
 
@@ -305,6 +325,10 @@ window.ROOMS = {
       { t: 'typewriter', x: 350, y: 286, w: 28, h: 18, solid: true },
       { t: 'crate', x: 180, y: 350, w: 34, h: 34, solid: true,
         breakable: true, crateId: 'arquivo_supplies', ammo: 10 },
+      { t: 'crate', x: 600, y: 400, w: 34, h: 34, solid: true,
+        breakable: true, crateId: 'arquivo_supplies_2', ammo: 12 },
+      { t: 'crate', x: 100, y: 250, w: 34, h: 34, solid: true,
+        breakable: true, crateId: 'arquivo_supplies_3', ammo: 1, loot: 'herb' },
       { t: 'body', x: 590, y: 350, w: 20, h: 8 }
     ],
 
@@ -361,6 +385,10 @@ window.ROOMS = {
       { t: 'bench', x: 800, y: 300, w: 72, h: 22, solid: true },
       { t: 'crate', x: 1014, y: 356, w: 34, h: 34, solid: true,
         breakable: true, crateId: 'praca_supplies', ammo: 8 },
+      { t: 'crate', x: 240, y: 360, w: 34, h: 34, solid: true,
+        breakable: true, crateId: 'praca_supplies_2', ammo: 4, loot: 'shell' },
+      { t: 'crate', x: 1040, y: 540, w: 34, h: 34, solid: true,
+        breakable: true, crateId: 'praca_supplies_3', ammo: 14 },
       { t: 'barricade', x: 600, y: 176, w: 90, h: 16, solid: true },
       { t: 'body', x: 380, y: 360, w: 20, h: 8 },
       { t: 'lamp', x: 300, y: 136, w: 6, h: 4 },
@@ -443,6 +471,10 @@ window.ROOMS = {
       { t: 'cabinet', x: 700, y: 300, w: 50, h: 60, solid: true },
       { t: 'crate', x: 328, y: 260, w: 34, h: 34, solid: true,
         breakable: true, crateId: 'farmacia_supplies', ammo: 8 },
+      { t: 'crate', x: 650, y: 400, w: 34, h: 34, solid: true,
+        breakable: true, crateId: 'farmacia_supplies_2', ammo: 12 },
+      { t: 'crate', x: 120, y: 350, w: 34, h: 34, solid: true,
+        breakable: true, crateId: 'farmacia_supplies_3', ammo: 1, loot: 'herb' },
       { t: 'body', x: 200, y: 300, w: 20, h: 8 }
     ],
 
@@ -503,6 +535,10 @@ window.ROOMS = {
         breakable: true, crateId: 'esgoto_supplies_1', ammo: 8 },
       { t: 'crate', x: 840, y: 350, w: 34, h: 34, solid: true,
         breakable: true, crateId: 'esgoto_supplies_2', ammo: 8 },
+      { t: 'crate', x: 500, y: 500, w: 34, h: 34, solid: true,
+        breakable: true, crateId: 'esgoto_supplies_3', ammo: 14 },
+      { t: 'crate', x: 940, y: 200, w: 34, h: 34, solid: true,
+        breakable: true, crateId: 'esgoto_supplies_4', ammo: 4, loot: 'shell' },
       { t: 'barrel', x: 900, y: 100, w: 20, h: 20, solid: true },
       { t: 'body', x: 600, y: 486, w: 20, h: 8 }
     ],
@@ -569,6 +605,10 @@ window.ROOMS = {
         breakable: true, crateId: 'estacao_supplies_1', ammo: 8 },
       { t: 'crate', x: 120, y: 300, w: 34, h: 34, solid: true,
         breakable: true, crateId: 'estacao_supplies_2', ammo: 8, loot: 'shell' },
+      { t: 'crate', x: 300, y: 480, w: 34, h: 34, solid: true,
+        breakable: true, crateId: 'estacao_supplies_3', ammo: 14 },
+      { t: 'crate', x: 600, y: 440, w: 34, h: 34, solid: true,
+        breakable: true, crateId: 'estacao_supplies_4', ammo: 1, loot: 'herb' },
       { t: 'body', x: 480, y: 430, w: 20, h: 8 }
     ],
 
@@ -648,6 +688,10 @@ window.ROOMS = {
       { t: 'cabinet', x: 700, y: 400, w: 50, h: 50, solid: true },
       { t: 'crate', x: 548, y: 408, w: 34, h: 34, solid: true,
         breakable: true, crateId: 'lab_supplies', ammo: 8 },
+      { t: 'crate', x: 200, y: 440, w: 34, h: 34, solid: true,
+        breakable: true, crateId: 'lab_supplies_2', ammo: 14 },
+      { t: 'crate', x: 380, y: 420, w: 34, h: 34, solid: true,
+        breakable: true, crateId: 'lab_supplies_3', ammo: 4, loot: 'shell' },
       { t: 'elevator', x: 858, y: 40, w: 72, h: 74, solid: true },
       { t: 'body', x: 300, y: 450, w: 20, h: 8 }
     ],
@@ -724,6 +768,10 @@ window.ROOMS = {
         breakable: true, crateId: 'terraco_supplies_1', ammo: 6 },
       { t: 'crate', x: 62, y: 210, w: 34, h: 34, solid: true,
         breakable: true, crateId: 'terraco_supplies_2', ammo: 6 },
+      { t: 'crate', x: 300, y: 200, w: 34, h: 34, solid: true,
+        breakable: true, crateId: 'terraco_supplies_3', ammo: 12 },
+      { t: 'crate', x: 250, y: 420, w: 34, h: 34, solid: true,
+        breakable: true, crateId: 'terraco_supplies_4', ammo: 1, loot: 'herb' },
       { t: 'helipad', x: 400, y: 300, w: 150, h: 150 }
     ],
 
@@ -769,6 +817,10 @@ window.ROOMS = {
       { t: 'dumpster', x: 110, y: 90, w: 54, h: 36, solid: true },
       { t: 'crate', x: 260, y: 326, w: 34, h: 34, solid: true,
         breakable: true, crateId: 'beco_supplies', ammo: 8 },
+      { t: 'crate', x: 500, y: 300, w: 34, h: 34, solid: true,
+        breakable: true, crateId: 'beco_supplies_2', ammo: 12 },
+      { t: 'crate', x: 680, y: 240, w: 34, h: 34, solid: true,
+        breakable: true, crateId: 'beco_supplies_3', ammo: 4, loot: 'shell' },
       { t: 'barrel', x: 680, y: 360, w: 22, h: 22, solid: true },
       { t: 'body', x: 432, y: 380, w: 20, h: 8 }
     ],
@@ -834,6 +886,10 @@ window.ROOMS = {
         breakable: true, crateId: 'galpao_supplies_2', ammo: 8, loot: 'shell' },
       { t: 'crate', x: 134, y: 324, w: 38, h: 38, solid: true,
         breakable: true, crateId: 'galpao_supplies_3', ammo: 8 },
+      { t: 'crate', x: 650, y: 400, w: 38, h: 38, solid: true,
+        breakable: true, crateId: 'galpao_supplies_4', ammo: 14 },
+      { t: 'crate', x: 420, y: 120, w: 38, h: 38, solid: true,
+        breakable: true, crateId: 'galpao_supplies_5', ammo: 4, loot: 'shell' },
       { t: 'barrel', x: 700, y: 100, w: 22, h: 22, solid: true },
       { t: 'body', x: 470, y: 238, w: 20, h: 8 }
     ],

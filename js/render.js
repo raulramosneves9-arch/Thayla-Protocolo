@@ -64,7 +64,7 @@ function render() {
     drawTitleGame(g, false);
   } else if (state === 'tutorial' || state === 'opening') {
     drawTitleGame(g, true);
-  } else if (state === 'ending') {
+  } else if (state === 'ending' || state === 'letter') {
     g.fillStyle = '#04060a';
     g.fillRect(0, 0, VIEW_W, VIEW_H);
   } else if (room) {
@@ -181,6 +181,7 @@ function drawItems(g) {
     var col = '#c8d8e8';
     if (it.t === 'herb') col = '#6ad06a';
     else if (it.t === 'reagent') col = '#6ad0d0';
+    else if (it.t === 'serum') col = '#ff7a8a';
     else if (it.t === 'core') col = '#ff6a5a';
     else if (it.t === 'keycard') col = '#e0c860';
     else if (it.t.indexOf('key') === 0) col = '#e0c860';
@@ -209,6 +210,15 @@ function drawItems(g) {
     } else if (it.t === 'reagent') {
       fillRect(g, x - 2.5, y - 4, 5, 8, '#8adede');
       fillRect(g, x - 3, y - 5, 6, 2, '#c8d0d0');
+    } else if (it.t === 'serum') {
+      fillRect(g, x - 2.6, y - 5, 5.2, 10, '#c8d2da');
+      fillRect(g, x - 1.8, y - 1, 3.6, 5.4, '#a02a3a');
+      fillRect(g, x - 1.8, y - 1, 3.6, 1.2, '#e05a6a');
+      fillRect(g, x - 3.2, y - 6, 6.4, 2, '#d8e0e8');
+      fillRect(g, x - 3.2, y + 4.4, 6.4, 1.4, '#8a949c');
+      g.globalAlpha = 0.45 + 0.25 * Math.sin(tGlobal * 6);
+      fillCircle(g, x, y, 7, '#ff8a9a');
+      g.globalAlpha = 1;
     } else if (it.t === 'core') {
       fillCircle(g, x, y, 5, '#a01a1a');
       fillCircle(g, x, y, 3, '#ff6a5a');
@@ -274,6 +284,7 @@ function drawEnemies(g) {
     else if (e.type === 'spitter') Art.drawSpitter(g, e, tGlobal);
     else if (e.type === 'queen') Art.drawQueen(g, e, tGlobal);
     else if (e.type === 'brute') Art.drawBrute(g, e, tGlobal);
+    else if (e.type === 'chimera') Art.drawChimera(g, e, tGlobal);
     else if (e.type === 'raul') Art.drawRaul(g, e, tGlobal, false);
 
     /* telegrafia de ataque */
@@ -287,13 +298,20 @@ function drawEnemies(g) {
     }
 
     /* barra de vida de chefe */
-    if (e.type === 'queen' || e.type === 'raul' || e.type === 'brute') {
-      if (e.hp < e.maxhp) {
-        var bw = 56, bx = e.x - bw / 2, by = e.y - e.hh - 18;
+    if (e.type === 'queen' || e.type === 'raul' || e.type === 'brute' || e.type === 'chimera') {
+      var bossChimera = e.type === 'chimera';
+      if (e.hp < e.maxhp || (bossChimera && e.awake)) {
+        var bw = bossChimera ? 96 : 56;
+        var bx = e.x - bw / 2;
+        var by = e.y - e.hh - (bossChimera ? 38 : 18);
         fillRect(g, bx - 1, by - 1, bw + 2, 5, 'rgba(0,0,0,0.7)');
         fillRect(g, bx, by, bw * clamp(e.hp / e.maxhp, 0, 1), 3, '#b03a3a');
         fillRect(g, bx, by, bw * clamp(e.hp / e.maxhp, 0, 1), 1, '#e06a5a');
-        if (e.type === 'raul') text(g, e.form === 'monster' ? 'RAUL — MUTANTE' : 'RAUL', bx + bw / 2, by - 4, 5.2, '#d8b060', 'center', true);
+        if (bossChimera) {
+          text(g, 'QUIMERA MUTANTE', bx + bw / 2, by - 5, 5.4, '#e8a0a0', 'center', true);
+        } else if (e.type === 'raul') {
+          text(g, e.form === 'monster' ? 'RAUL — MUTANTE' : 'RAUL', bx + bw / 2, by - 4, 5.2, '#d8b060', 'center', true);
+        }
       }
     }
   }
