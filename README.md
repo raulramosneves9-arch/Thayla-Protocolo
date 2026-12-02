@@ -82,6 +82,7 @@ inimigos no caminho. O estado da montaria é salvo junto com o progresso.
 - `js/ui.js` — HUD, mapa, tutorial PC, inventário, documentos, teclado, menus
 - `js/game.js` — estado, combate, IA, interações e loop
 - `preview-finais.html` — prévia em abas das animações de final
+- `preview-quimera.html` — prévia da delegacia, da Quimera Mutante e do Soro da Quimera
 - `tools/` — servidor local e teste headless (`node tools/smoke.js`)
 
 ## Prévia dos finais
@@ -90,6 +91,13 @@ Abra `preview-finais.html` no navegador (também funciona por `file://`). Cada
 aba projeta a animação completa de um final, com pausa, reinício, velocidade,
 loop e barra de tempo. Atalhos: **Espaço** pausa, **R** reinicia e as setas
 **← →** trocam de final.
+
+## Prévia da quimera
+
+Abra `preview-quimera.html` no navegador (também funciona por `file://`). A
+página mostra o plano geral da delegacia, a Quimera Mutante em ciclo de rugido,
+garra e investida, além do detalhe ampliado da criatura. Atalhos: **Espaço**
+pausa, **Z** aproxima e **R** reinicia.
 
 ## Rotas
 
@@ -105,7 +113,8 @@ loop e barra de tempo. Atalhos: **Espaço** pausa, **R** reinicia e as setas
 
 Caixotes marcados de suprimentos podem ser quebrados com golpes ou tiros;
 recolha a munição que cair. Alguns brutes podem sofrer mutação depois de
-derrotados — continue lutando.
+derrotados — continue lutando. Na delegacia, a Quimera Mutante guarda o Soro da
+Quimera, que aumenta a vida máxima e repõe munição.
 
 ## Dica
 

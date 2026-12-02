@@ -203,6 +203,7 @@ function loadRoom(id, pos) {
 
   for (i = 0; i < (def.enemies || []).length; i++) {
     if (ws.killed['e' + i]) continue;
+    if (def.enemies[i].t === 'chimera' && flags.chimera_dead) continue;
     var enemy = makeEnemy(def.enemies[i].t, def.enemies[i].x, def.enemies[i].y,
       'e' + i, def.enemies[i].mutateChance);
     var mutation = ws.mutated[enemy.uid];
@@ -232,9 +233,10 @@ function loadRoom(id, pos) {
     }
     room.enemies.push(raul);
   }
-  if (id === 'delegacia' && flags.chimera_dead && !ws.taken.chimera_loot) {
+  if (flags.chimera_dead && !flags.chimera_serum &&
+    ws.chimeraX !== undefined && !ws.taken.chimera_loot) {
     room.items.push({
-      t: 'serum', x: ws.chimeraX || 720, y: ws.chimeraY || 250,
+      t: 'serum', x: ws.chimeraX, y: ws.chimeraY,
       take: true, uid: 'chimera_loot', bob: 0
     });
   }
@@ -356,6 +358,15 @@ function pointInSolid(x, y) {
     if (x > s.x && x < s.x + s.w && y > s.y && y < s.y + s.h) return true;
   }
   return false;
+}
+
+function hasLineOfSight(ax, ay, bx, by) {
+  var steps = Math.ceil(dist(ax, ay, bx, by) / 7);
+  for (var i = 1; i < steps; i++) {
+    var t = i / steps;
+    if (pointInSolid(ax + (bx - ax) * t, ay + (by - ay) * t)) return false;
+  }
+  return true;
 }
 
 /* ---------------- partículas ---------------- */
@@ -618,9 +629,10 @@ function killEnemy(e) {
 
   if (e.type === 'chimera') {
     flags.chimera_dead = true;
-    if (world.delegacia) {
-      world.delegacia.chimeraX = e.x;
-      world.delegacia.chimeraY = e.y;
+    var chimeraWs = world[roomId];
+    if (chimeraWs) {
+      chimeraWs.chimeraX = e.x;
+      chimeraWs.chimeraY = e.y;
     }
     room.items.push({ t: 'serum', x: e.x, y: e.y, take: true, uid: 'chimera_loot', bob: 0 });
     Sfx.chimeraRoar();
@@ -850,9 +862,10 @@ function updateChimera(e, dt) {
   e.chargeCd = Math.max(0, (e.chargeCd || 0) - dt);
   e.touchCd = Math.max(0, e.touchCd - dt);
   var d = dist(e.x, e.y, player.x, player.y);
+  var los = hasLineOfSight(e.x, e.y, player.x, player.y);
 
   if (!e.awake) {
-    if (d < 205 || e.flash > 0) {
+    if ((d < 205 && los) || e.flash > 0) {
       e.awake = true;
       e.roarT = 1.15;
       e.atkCd = 1.3;
@@ -876,7 +889,8 @@ function updateChimera(e, dt) {
     e.dash = Math.max(0, e.dash - dt);
     moveWithCollision(e, Math.cos(e.dashDir) * e.speed * 4.2 * dt,
       Math.sin(e.dashDir) * e.speed * 4.2 * dt);
-    if (dist(e.x, e.y, player.x, player.y) < e.reach + 8 && e.touchCd <= 0) {
+    if (dist(e.x, e.y, player.x, player.y) < e.reach + 8 && e.touchCd <= 0 &&
+      hasLineOfSight(e.x, e.y, player.x, player.y)) {
       damagePlayer(e.dmg + 4, e.x, e.y);
       e.touchCd = 1.1;
     }
@@ -892,7 +906,8 @@ function updateChimera(e, dt) {
         e.charging = false;
         Sfx.roar();
         shake = Math.max(shake, 5);
-      } else if (dist(e.x, e.y, player.x, player.y) < e.reach + 13) {
+      } else if (dist(e.x, e.y, player.x, player.y) < e.reach + 13 &&
+        hasLineOfSight(e.x, e.y, player.x, player.y)) {
         damagePlayer(e.dmg, e.x, e.y);
       }
       e.atkCd = 1.15;
@@ -900,7 +915,7 @@ function updateChimera(e, dt) {
     return;
   }
 
-  if (d < e.reach + 4) {
+  if (d < e.reach + 4 && los) {
     if (e.atkCd <= 0) {
       e.atkWind = 0.5;
       Sfx.growl();
@@ -908,7 +923,7 @@ function updateChimera(e, dt) {
     return;
   }
 
-  if (d > 95 && d < 225 && e.chargeCd <= 0 && e.atkCd <= 0) {
+  if (d > 95 && d < 225 && los && e.chargeCd <= 0 && e.atkCd <= 0) {
     e.atkWind = 0.68;
     e.atkCd = 3.2;
     e.chargeCd = 5.4;
@@ -1446,15 +1461,19 @@ function takeItem(it) {
     Sfx.pickup();
     showToast('+ ERVA MEDICINAL');
   } else if (it.t === 'serum') {
-    player.maxhp += 20;
-    player.hp = player.maxhp;
-    inv.ammo9 += 24;
-    inv.shell += 6;
-    inv.herb++;
-    flags.chimera_serum = true;
-    Sfx.heal();
-    Sfx.pickup();
-    showToast('SORO DA QUIMERA · +20 VIDA MÁX · +24 MUNIÇÃO · +6 CARTUCHOS · +1 ERVA');
+    if (flags.chimera_serum) {
+      showToast('SORO JÁ ABSORVIDO');
+    } else {
+      player.maxhp += 20;
+      player.hp = player.maxhp;
+      inv.ammo9 += 24;
+      inv.shell += 6;
+      inv.herb++;
+      flags.chimera_serum = true;
+      Sfx.heal();
+      Sfx.pickup();
+      showToast('SORO DA QUIMERA · +20 VIDA MÁX · +24 MUNIÇÃO · +6 CARTUCHOS · +1 ERVA');
+    }
   } else {
     giveKey(it.t);
     Sfx.key();

@@ -1430,6 +1430,7 @@ var Art = (function () {
   }
 
   function drawChimera(g, e, t) {
+    var prevLineCap = g.lineCap;
     var hurt = e.flash > 0;
     var ol = '#0b080b';
     var skinD = hurt ? '#d9c5bc' : '#6d5853';
@@ -1755,6 +1756,8 @@ var Art = (function () {
       fillCircle(g, hx + face * 3, hy, 15, '#a02030');
       g.globalAlpha = 1;
     }
+
+    g.lineCap = prevLineCap;
   }
 
   function drawRaulHuman(g, e, t) {

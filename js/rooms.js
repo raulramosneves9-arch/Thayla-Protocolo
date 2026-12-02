@@ -138,11 +138,11 @@ window.ROOMS = {
     items: [
       { t: 'ammo9', x: 360, y: 204, n: 10 },
       { t: 'ammo9', x: 762, y: 176, n: 8 },
-      { t: 'ammo9', x: 560, y: 470, n: 24 },
-      { t: 'shell', x: 604, y: 470, n: 6 },
       { t: 'herb', x: 120, y: 254 },
       { t: 'keycard', x: 726, y: 342, take: true },
-      { t: 'key_farmacia', x: 900, y: 226, take: true }
+      { t: 'key_farmacia', x: 900, y: 226, take: true },
+      { t: 'ammo9', x: 560, y: 470, n: 24 },
+      { t: 'shell', x: 604, y: 470, n: 6 }
     ],
 
     notes: [
@@ -191,7 +191,7 @@ window.ROOMS = {
       { t: 'bed', x: 220, y: 390, w: 96, h: 36, solid: true },
       { t: 'crate', x: 540, y: 390, w: 34, h: 34, solid: true,
         breakable: true, crateId: 'hospital_supplies', ammo: 10, loot: 'shell' },
-      { t: 'crate', x: 620, y: 440, w: 34, h: 34, solid: true,
+      { t: 'crate', x: 660, y: 440, w: 34, h: 34, solid: true,
         breakable: true, crateId: 'hospital_supplies_2', ammo: 14 },
       { t: 'crate', x: 140, y: 460, w: 34, h: 34, solid: true,
         breakable: true, crateId: 'hospital_supplies_3', ammo: 1, loot: 'herb' },
@@ -690,7 +690,7 @@ window.ROOMS = {
         breakable: true, crateId: 'lab_supplies', ammo: 8 },
       { t: 'crate', x: 200, y: 440, w: 34, h: 34, solid: true,
         breakable: true, crateId: 'lab_supplies_2', ammo: 14 },
-      { t: 'crate', x: 380, y: 420, w: 34, h: 34, solid: true,
+      { t: 'crate', x: 340, y: 370, w: 34, h: 34, solid: true,
         breakable: true, crateId: 'lab_supplies_3', ammo: 4, loot: 'shell' },
       { t: 'elevator', x: 858, y: 40, w: 72, h: 74, solid: true },
       { t: 'body', x: 300, y: 450, w: 20, h: 8 }

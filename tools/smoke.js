@@ -552,6 +552,52 @@ check('caixote derrubado por tiro, loot e persistência', () => {
   }
 });
 
+log('--- quimera ---');
+check('inimigos não nascem dentro de sólidos', () => {
+  for (const id of ['hospital', 'laboratorio']) {
+    g.loadRoom(id, null);
+    const r = g.__thayla.getRoom();
+    for (const e of r.enemies) {
+      const x = e.x - e.hw, y = e.y - e.hh;
+      for (const s of r.solids) {
+        if (x < s.x + s.w && x + e.hw * 2 > s.x &&
+          y < s.y + s.h && y + e.hh * 2 > s.y) {
+          throw new Error(id + ': ' + e.type + ' nasce em sólido');
+        }
+      }
+    }
+  }
+});
+
+check('quimera dropa soro e persiste', () => {
+  g.loadRoom('delegacia', { x: 480, y: 468 });
+  g.__thayla.setState('play');
+  const room = g.__thayla.getRoom();
+  const ch = room.enemies.find(e => e.type === 'chimera');
+  if (!ch) throw new Error('quimera não spawnou');
+  if (ch.maxhp !== 620 || ch.hw !== 17) throw new Error('stats da quimera errados');
+  ch.awake = true;
+  for (let i = 0; i < 8 && !ch.dead; i++) g.hurtEnemy(ch, 120, 1, 0);
+  if (!ch.dead) throw new Error('quimera não morreu');
+  if (!g.__thayla.flags().chimera_dead) throw new Error('flag da quimera ausente');
+  const drop = room.items.find(it => it.uid === 'chimera_loot');
+  if (!drop || drop.t !== 'serum') throw new Error('soro não apareceu');
+  const maxBefore = p.maxhp;
+  const ammoBefore = g.__thayla.inv().ammo9;
+  g.takeItem(drop);
+  if (p.maxhp !== maxBefore + 20) throw new Error('soro não aumentou a vida máxima');
+  if (g.__thayla.inv().ammo9 !== ammoBefore + 24) throw new Error('soro não deu munição');
+  g.loadRoom('rua', { x: 110, y: 340 });
+  g.loadRoom('delegacia', { x: 480, y: 468 });
+  const again = g.__thayla.getRoom();
+  if (again.enemies.some(e => e.type === 'chimera')) throw new Error('quimera respawnou');
+  if (again.items.some(it => it.uid === 'chimera_loot')) throw new Error('soro reapareceu');
+  g.saveGame();
+  g.backToTitle();
+  g.loadGame();
+  if (p.maxhp !== maxBefore + 20) throw new Error('vida máxima não persistiu');
+});
+
 log('--- documentos ---');
 check('abre e fecha doc', () => {
   g.openDoc('boletim', 'play');
