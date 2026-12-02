@@ -553,20 +553,48 @@ check('caixote derrubado por tiro, loot e persistência', () => {
 });
 
 log('--- quimera ---');
-check('inimigos não nascem dentro de sólidos', () => {
-  for (const id of ['hospital', 'laboratorio']) {
+check('inimigos e itens não nascem dentro de sólidos', () => {
+  for (const id of Object.keys(g.ROOMS)) {
     g.loadRoom(id, null);
     const r = g.__thayla.getRoom();
     for (const e of r.enemies) {
-      const x = e.x - e.hw, y = e.y - e.hh;
+      const box = { x: e.x - e.hw, y: e.y - e.hh, w: e.hw * 2, h: e.hh * 2 };
       for (const s of r.solids) {
-        if (x < s.x + s.w && x + e.hw * 2 > s.x &&
-          y < s.y + s.h && y + e.hh * 2 > s.y) {
+        if (box.x < s.x + s.w && box.x + box.w > s.x &&
+          box.y < s.y + s.h && box.y + box.h > s.y) {
           throw new Error(id + ': ' + e.type + ' nasce em sólido');
         }
       }
     }
+    for (const it of r.items) {
+      const box = { x: it.x - 2, y: it.y - 2, w: 4, h: 4 };
+      for (const s of r.solids) {
+        if (box.x < s.x + s.w && box.x + box.w > s.x &&
+          box.y < s.y + s.h && box.y + box.h > s.y) {
+          throw new Error(id + ': item ' + it.t + ' (' + it.uid + ') nasce em sólido');
+        }
+      }
+    }
   }
+});
+
+check('save v1 da delegacia migra sem perder chaves', () => {
+  const save = {
+    v: 1, roomId: 'delegacia', x: 480, y: 400, hp: 100, maxhp: 100,
+    flags: { keycard: true, key_farmacia: false },
+    inv: { ammo9: 12, shell: 0, herb: 0, weapon: 'gun', shotgun: false },
+    docs: {}, objective: '',
+    world: { delegacia: { taken: { i0: true, i2: true, i5: true }, killed: {}, broken: {} } },
+    visitedRooms: {}
+  };
+  g.localStorage.setItem('thayla_save', JSON.stringify(save));
+  g.loadGame();
+  const r = g.__thayla.getRoom();
+  if (r.items.some(it => it.uid === 'd_keycard')) throw new Error('cartão já obtido reapareceu');
+  if (!r.items.some(it => it.uid === 'd_keyfarm')) throw new Error('chave da farmácia sumiu');
+  if (r.items.some(it => it.uid === 'd_ammo9_a')) throw new Error('munição já coletada reapareceu');
+  if (!r.items.some(it => it.uid === 'd_herb')) throw new Error('erva sumiu');
+  g.localStorage.removeItem('thayla_save');
 });
 
 check('quimera dropa soro e persiste', () => {

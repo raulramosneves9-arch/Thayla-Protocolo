@@ -136,13 +136,13 @@ window.ROOMS = {
     ],
 
     items: [
-      { t: 'ammo9', x: 360, y: 204, n: 10 },
-      { t: 'ammo9', x: 762, y: 176, n: 8 },
-      { t: 'herb', x: 120, y: 254 },
-      { t: 'keycard', x: 726, y: 342, take: true },
-      { t: 'key_farmacia', x: 900, y: 226, take: true },
-      { t: 'ammo9', x: 560, y: 470, n: 24 },
-      { t: 'shell', x: 604, y: 470, n: 6 }
+      { t: 'ammo9', x: 360, y: 204, n: 10, uid: 'd_ammo9_a' },
+      { t: 'ammo9', x: 762, y: 176, n: 8, uid: 'd_ammo9_b' },
+      { t: 'herb', x: 120, y: 254, uid: 'd_herb' },
+      { t: 'keycard', x: 726, y: 342, take: true, uid: 'd_keycard' },
+      { t: 'key_farmacia', x: 900, y: 226, take: true, uid: 'd_keyfarm' },
+      { t: 'ammo9', x: 560, y: 470, n: 24, uid: 'd_ammo9_c' },
+      { t: 'shell', x: 604, y: 470, n: 6, uid: 'd_shell' }
     ],
 
     notes: [
@@ -764,9 +764,9 @@ window.ROOMS = {
       { t: 'antenna', x: 396, y: 60, w: 10, h: 44 },
       { t: 'barrel', x: 110, y: 380, w: 22, h: 22, solid: true },
       { t: 'barrel', x: 680, y: 380, w: 22, h: 22, solid: true },
-      { t: 'crate', x: 700, y: 200, w: 34, h: 34, solid: true,
+      { t: 'crate', x: 720, y: 250, w: 34, h: 34, solid: true,
         breakable: true, crateId: 'terraco_supplies_1', ammo: 6 },
-      { t: 'crate', x: 62, y: 210, w: 34, h: 34, solid: true,
+      { t: 'crate', x: 90, y: 300, w: 34, h: 34, solid: true,
         breakable: true, crateId: 'terraco_supplies_2', ammo: 6 },
       { t: 'crate', x: 300, y: 200, w: 34, h: 34, solid: true,
         breakable: true, crateId: 'terraco_supplies_3', ammo: 12 },

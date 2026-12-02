@@ -171,10 +171,11 @@ function loadRoom(id, pos) {
   for (i = 0; i < (def.doors || []).length; i++) room.doors.push(def.doors[i]);
 
   for (i = 0; i < (def.items || []).length; i++) {
-    if (ws.taken['i' + i]) continue;
+    var itemKey = def.items[i].uid || ('i' + i);
+    if (ws.taken[itemKey]) continue;
     var it = {};
     for (k in def.items[i]) it[k] = def.items[i][k];
-    it.uid = 'i' + i;
+    it.uid = itemKey;
     it.bob = rand(0, TAU);
     room.items.push(it);
   }
@@ -1522,7 +1523,7 @@ function saveGame() {
   try {
     persistMutatedEnemies();
     var data = {
-      v: 1, roomId: roomId, x: player.x, y: player.y, hp: player.hp,
+      v: 2, roomId: roomId, x: player.x, y: player.y, hp: player.hp,
       maxhp: player.maxhp,
       mounted: !!player.mounted,
       flags: flags, inv: inv, docs: docs, objective: objective, world: world,
@@ -1552,11 +1553,27 @@ function checkSave() {
   catch (e) { saveExists = false; }
 }
 
+/* Saves v1 guardavam os itens da delegacia por índice, e a ordem mudou.
+   Mantém só os dois primeiros (nunca mudaram) e recupera as chaves pela flag;
+   munição e erva voltam uma vez para não correr o risco de sumirem. */
+function migrateLegacyDelegacia(data) {
+  var w = data.world && data.world.delegacia;
+  if (!w || !w.taken) return;
+  var t = w.taken;
+  var f = data.flags || {};
+  if (t.i0) t.d_ammo9_a = true;
+  if (t.i1) t.d_ammo9_b = true;
+  for (var i = 0; i < 8; i++) delete t['i' + i];
+  t.d_keycard = !!f.keycard;
+  t.d_keyfarm = !!f.key_farmacia;
+}
+
 function loadGame() {
   try {
     var raw = localStorage.getItem('thayla_save');
     if (!raw) { newGame(); return; }
     var data = JSON.parse(raw);
+    if ((data.v || 1) < 2) migrateLegacyDelegacia(data);
 
     flags = data.flags || {};
     inv = data.inv || { ammo9: 12, shell: 0, herb: 0, weapon: 'gun', shotgun: false };
