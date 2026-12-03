@@ -10,6 +10,8 @@ var dlg = null, doc = null, keypadUI = null, choiceUI = null, ending = null;
 var letter = null;
 var opening = null;
 var pauseUI = null;
+var finalAnim = null;
+var finalMenuIndex = 0, finalMenuRects = [];
 
 /* ---------- utilidades de UI ---------- */
 
@@ -1032,6 +1034,212 @@ function drawLetter(g) {
 }
 
 /* =========================================================
+   CINEMA DOS FINAIS
+   ========================================================= */
+
+var FINAL_ANIMS = [
+  {
+    id: 'final1', ending: 'cure', ready: true,
+    label: 'FINAL 1 · UM NOVO COMEÇO',
+    sub: 'A CURA · O PÔR DO SOL, O PARQUE E A VIRADA'
+  },
+  {
+    id: 'final2', ending: 'shoot', ready: false,
+    label: 'FINAL 2 · EM PRODUÇÃO',
+    sub: 'A PRÓXIMA MEMÓRIA AINDA SERÁ REVELADA'
+  },
+  {
+    id: 'final3', ending: 'leave', ready: false,
+    label: 'FINAL 3 · EM PRODUÇÃO',
+    sub: 'A ÚLTIMA MEMÓRIA AINDA SERÁ REVELADA'
+  }
+];
+
+function finalUnlocked() {
+  var done = lettersDone();
+  for (var k in done) {
+    if (Object.prototype.hasOwnProperty.call(done, k)) return true;
+  }
+  return false;
+}
+
+function openFinalMenu() {
+  finalMenuIndex = 0;
+  finalMenuRects = [];
+  finalAnim = null;
+  state = 'finalmenu';
+  fadeA = 0.8;
+  Sfx.ui();
+}
+
+function chooseFinalAnim(i) {
+  var a = FINAL_ANIMS[i];
+  if (!a || !a.ready) { Sfx.locked(); return; }
+  startFinalAnim(a.id);
+}
+
+function startFinalAnim(id) {
+  finalAnim = { id: id, t: 0, paused: false, done: false, hold: 0 };
+  state = 'finalanim';
+  fadeA = 1;
+  Sfx.setRain(0);
+}
+
+function updateFinalMenu(dt) {
+  var n = FINAL_ANIMS.length;
+  if (Input.anyHit(['ArrowDown', 'KeyS'])) { finalMenuIndex = (finalMenuIndex + 1) % n; Sfx.ui(); }
+  if (Input.anyHit(['ArrowUp', 'KeyW'])) { finalMenuIndex = (finalMenuIndex + n - 1) % n; Sfx.ui(); }
+
+  if (Input.hit('Escape')) { backToTitle(); return; }
+
+  if (Input.hit('Enter') || Input.hit('Space') || Input.hit('KeyE')) {
+    chooseFinalAnim(finalMenuIndex);
+    return;
+  }
+
+  if (Input.mouse.clicked) {
+    for (var i = 0; i < finalMenuRects.length; i++) {
+      var r = finalMenuRects[i];
+      if (Input.mouse.x >= r.x && Input.mouse.x <= r.x + r.w &&
+          Input.mouse.y >= r.y && Input.mouse.y <= r.y + r.h) {
+        finalMenuIndex = r.index;
+        chooseFinalAnim(r.index);
+        return;
+      }
+    }
+  }
+}
+
+function drawFinalMenu(g) {
+  g.fillStyle = 'rgba(2,4,8,0.62)';
+  g.fillRect(0, 0, VIEW_W, VIEW_H);
+
+  var w = 328;
+  var x = VIEW_W / 2 - w / 2;
+  var y = 32;
+  var h = 206;
+  panelBox(g, x, y, w, h, 0.96);
+  text(g, 'CINEMA DOS FINAIS', VIEW_W / 2, y + 23, 10, '#e0e9f0', 'center', true);
+  text(g, 'REVEJA AS MEMÓRIAS EM LUZES', VIEW_W / 2, y + 36, 5.6, '#7f98ac', 'center');
+  g.fillStyle = 'rgba(120,150,175,0.35)';
+  g.fillRect(x + 16, y + 43, w - 32, 1);
+
+  var done = lettersDone();
+  finalMenuRects = [];
+  for (var i = 0; i < FINAL_ANIMS.length; i++) {
+    var a = FINAL_ANIMS[i];
+    var ry = y + 54 + i * 45;
+    var sel = finalMenuIndex === i;
+
+    if (sel) {
+      g.fillStyle = 'rgba(120,160,200,0.14)';
+      g.fillRect(x + 12, ry, w - 24, 38);
+      g.fillStyle = 'rgba(216,176,96,0.7)';
+      g.fillRect(x + 12, ry, 2, 38);
+    }
+
+    text(g, (sel ? '▸ ' : '  ') + a.label, x + 20, ry + 14, 7.4,
+      !a.ready ? '#4f6476' : (sel ? '#f0e2c0' : '#c8d8e4'), 'left', sel);
+
+    var tag;
+    if (!a.ready) tag = 'EM BREVE';
+    else if (a.ending && done[a.ending]) tag = 'VISTO · ASSISTIR';
+    else tag = 'ASSISTIR';
+    text(g, tag, x + w - 20, ry + 14, 5.6,
+      a.ready ? '#d8b060' : '#42566a', 'right');
+
+    text(g, a.sub, x + 32, ry + 28, 5.2,
+      a.ready ? '#8299ab' : '#3f5365');
+
+    finalMenuRects.push({ x: x + 12, y: ry, w: w - 24, h: 38, index: i });
+  }
+
+  text(g, 'ENTER ASSISTIR · ↑↓ ESCOLHER · ESC VOLTAR', VIEW_W / 2, y + h - 12,
+    5.6, '#5d7488', 'center');
+}
+
+function updateFinalAnim(dt) {
+  if (!finalAnim) { backToTitle(); return; }
+  var dur = Final1.DURATION;
+
+  if (Input.hit('Escape')) { backToTitle(); return; }
+
+  if (Input.hit('KeyR')) {
+    finalAnim.t = 0;
+    finalAnim.done = false;
+    finalAnim.hold = 0;
+    finalAnim.paused = false;
+    Sfx.ui();
+    return;
+  }
+
+  if (Input.hit('Space') && finalAnim.t < dur) {
+    finalAnim.paused = !finalAnim.paused;
+    Sfx.ui();
+  }
+
+  if (finalAnim.paused) return;
+
+  if (!finalAnim.done) {
+    finalAnim.t += dt;
+    if (finalAnim.t >= dur) {
+      finalAnim.t = dur;
+      finalAnim.done = true;
+      finalAnim.hold = 0;
+    }
+    return;
+  }
+
+  finalAnim.hold += dt;
+  if (finalAnim.hold > 0.5 &&
+      (Input.hit('Enter') || Input.hit('Space') || Input.hit('KeyE') || Input.mouse.clicked)) {
+    backToTitle();
+  }
+}
+
+function drawFinalAnim(ctx) {
+  if (!finalAnim) return;
+  var cw = CANVAS.width;
+  var ch = CANVAS.height;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.fillStyle = '#02030a';
+  ctx.fillRect(0, 0, cw, ch);
+  if (typeof Final1 === 'undefined') return;
+  var s = Math.min(cw / 960, ch / 540);
+  var dw = 960 * s;
+  var dh = 540 * s;
+  Final1.drawScaled(ctx, finalAnim.t, (cw - dw) / 2, (ch - dh) / 2, dw, dh);
+}
+
+function drawFinalHints(g) {
+  if (!finalAnim) return;
+
+  var msg = null;
+  var color = '#9fb4c4';
+  var alpha = 1;
+
+  if (finalAnim.done) {
+    msg = 'ENTER · VOLTAR AO MENU';
+    color = '#e8d7ae';
+    alpha = 0.55 + 0.45 * Math.sin(tGlobal * 3);
+  } else if (finalAnim.paused) {
+    msg = 'PAUSADO · ESPAÇO CONTINUAR · ESC SAIR';
+    color = '#dce8f2';
+  } else if (finalAnim.t < 6.5) {
+    msg = 'ESPAÇO PAUSA · ESC SAIR';
+    alpha = Math.min(1, (6.5 - finalAnim.t) / 1.2);
+  }
+
+  if (!msg) return;
+  g.save();
+  g.globalAlpha = clamp(alpha, 0, 1);
+  text(g, msg, VIEW_W / 2, VIEW_H - 10, 6, color, 'center', true);
+  g.restore();
+}
+
+/* =========================================================
    TELA-TÍTULO
    ========================================================= */
 
@@ -1128,12 +1336,14 @@ function titleOptions() {
   var opts = [{ label: 'NOVO JOGO', action: 'new' }];
   if (tutorialSupported()) opts.push({ label: 'TUTORIAL (PC)', action: 'tutorial' });
   if (saveExists) opts.push({ label: 'CONTINUAR', action: 'continue' });
+  if (finalUnlocked()) opts.push({ label: 'ANIMAÇÃO DE ACORDO COM SEU FINAL', action: 'finalmenu' });
   return opts;
 }
 
 function titleChoose(action) {
   if (action === 'continue') loadGame();
   else if (action === 'tutorial') beginTutorial('menu');
+  else if (action === 'finalmenu') openFinalMenu();
   else startNewGame();
 }
 
@@ -1868,6 +2078,8 @@ function drawOverlayUI(g) {
   if (state === 'dead') drawDead(g);
   if (state === 'ending') drawEnding(g);
   if (state === 'letter') drawLetter(g);
+  if (state === 'finalmenu') drawFinalMenu(g);
+  if (state === 'finalanim') drawFinalHints(g);
 
   if (toastMsg) drawToast(g);
 

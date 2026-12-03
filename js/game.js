@@ -1666,6 +1666,7 @@ function backToTitle() {
   doc = null;
   keypadUI = null;
   choiceUI = null;
+  finalAnim = null;
   fadeA = 1;
   Sfx.setRain(0.32);
   checkSave();
@@ -1877,6 +1878,8 @@ function update(dt) {
     case 'dead': updateDead(dt); break;
     case 'ending': updateEnding(dt); break;
     case 'letter': updateLetter(dt); break;
+    case 'finalmenu': updateFinalMenu(dt); break;
+    case 'finalanim': updateFinalAnim(dt); break;
   }
 
   if (!trans && fadeA > 0) {

@@ -94,7 +94,8 @@ const ctx = vm.createContext(sandbox);
 
 const files = [
   'js/engine.js', 'js/audio.js', 'js/lore.js', 'js/rooms.js',
-  'js/world.js', 'js/endings.js', 'js/render.js', 'js/ui.js', 'js/game.js'
+  'js/world.js', 'js/endings.js', 'js/final1.js', 'js/render.js',
+  'js/ui.js', 'js/game.js'
 ];
 
 for (const f of files) {
@@ -982,6 +983,47 @@ check('save e load', () => {
   g.loadGame();
   if (!g.__thayla.flags().keycard) throw new Error('flag perdida');
   step(5);
+});
+
+log('--- animação dos finais ---');
+check('animações bloqueadas antes de concluir um final', () => {
+  g.localStorage.removeItem('thayla_letters_v1');
+  g.backToTitle();
+  const labels = g.titleOptions().map(o => o.label);
+  if (labels.includes('ANIMAÇÃO DE ACORDO COM SEU FINAL')) {
+    throw new Error('opção liberada cedo demais');
+  }
+  if (g.finalUnlocked()) throw new Error('finalUnlocked() true sem finais vistos');
+});
+check('menu de animações desbloqueia após a carta', () => {
+  g.registerLetter('cure');
+  g.backToTitle();
+  const labels = g.titleOptions().map(o => o.label);
+  if (!labels.includes('ANIMAÇÃO DE ACORDO COM SEU FINAL')) {
+    throw new Error('opção não apareceu após o final');
+  }
+});
+check('escolha e reprodução do Final 1', () => {
+  g.titleChoose('finalmenu');
+  step(2);
+  if (g.__thayla.getState() !== 'finalmenu') {
+    throw new Error('menu não abriu: ' + g.__thayla.getState());
+  }
+  g.render();
+  press('Enter'); step(1);
+  if (g.__thayla.getState() !== 'finalanim') {
+    throw new Error('animação não iniciou: ' + g.__thayla.getState());
+  }
+  step(30);
+  if (!g.finalAnim || g.finalAnim.t <= 0) throw new Error('tempo não avançou');
+  press('Space'); step(1);
+  if (!g.finalAnim.paused) throw new Error('pausa não funcionou');
+  press('Space'); step(1);
+  if (g.finalAnim.paused) throw new Error('não retomou');
+  press('Escape'); step(1);
+  if (g.__thayla.getState() !== 'title') {
+    throw new Error('não voltou ao título: ' + g.__thayla.getState());
+  }
 });
 
 log('--- estresse ---');
