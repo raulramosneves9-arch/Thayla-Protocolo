@@ -94,7 +94,7 @@ const ctx = vm.createContext(sandbox);
 
 const files = [
   'js/engine.js', 'js/audio.js', 'js/lore.js', 'js/rooms.js',
-  'js/world.js', 'js/endings.js', 'js/final1.js', 'js/render.js',
+  'js/world.js', 'js/endings.js', 'js/render.js',
   'js/ui.js', 'js/game.js'
 ];
 
@@ -822,6 +822,30 @@ check('transformação do Raul e diálogo de resgate', () => {
   if (g.__thayla.getState() !== 'choice') throw new Error('derrota não abriu a escolha final');
 });
 
+check('derrota do Raul com vários projéteis não trava', () => {
+  const f = g.__thayla.flags();
+  f.raul_done = false;
+  f.raul_intro = true;
+  f.raul_transformed = true;
+  f.raul_fight = true;
+  g.loadRoom('terraco', { x: 400, y: 400 });
+  g.__thayla.setState('play');
+  const raul = g.__thayla.getRoom().enemies.find(e => e.type === 'raul');
+  if (!raul || raul.form !== 'monster') throw new Error('Raul mutante não carregou');
+  raul.hp = 10;
+  g.bullets.push({ x: raul.x, y: raul.y, vx: 40, vy: 0, life: 1, dmg: 5 });
+  g.bullets.push({ x: raul.x, y: raul.y, vx: 40, vy: 0, life: 1, dmg: 50 });
+  g.updateBullets(1 / 60);
+  if (!raul.dead) throw new Error('Raul não foi derrotado');
+  if (!f.raul_done) throw new Error('final não foi liberado');
+  if (g.bullets.length !== 0) throw new Error('projéteis restantes: ' + g.bullets.length);
+  for (let i = 0; i < 30 && g.__thayla.getState() === 'dialogue'; i++) {
+    press('KeyE'); step(1);
+  }
+  if (g.__thayla.getState() !== 'choice') throw new Error('escolha final não abriu: ' + g.__thayla.getState());
+  g.backToTitle();
+});
+
 check('escolhas levam aos três finais', () => {
   const f = g.__thayla.flags();
   f.cure = false;
@@ -983,47 +1007,6 @@ check('save e load', () => {
   g.loadGame();
   if (!g.__thayla.flags().keycard) throw new Error('flag perdida');
   step(5);
-});
-
-log('--- animação dos finais ---');
-check('animações bloqueadas antes de concluir um final', () => {
-  g.localStorage.removeItem('thayla_letters_v1');
-  g.backToTitle();
-  const labels = g.titleOptions().map(o => o.label);
-  if (labels.includes('ANIMAÇÃO DE ACORDO COM SEU FINAL')) {
-    throw new Error('opção liberada cedo demais');
-  }
-  if (g.finalUnlocked()) throw new Error('finalUnlocked() true sem finais vistos');
-});
-check('menu de animações desbloqueia após a carta', () => {
-  g.registerLetter('cure');
-  g.backToTitle();
-  const labels = g.titleOptions().map(o => o.label);
-  if (!labels.includes('ANIMAÇÃO DE ACORDO COM SEU FINAL')) {
-    throw new Error('opção não apareceu após o final');
-  }
-});
-check('escolha e reprodução do Final 1', () => {
-  g.titleChoose('finalmenu');
-  step(2);
-  if (g.__thayla.getState() !== 'finalmenu') {
-    throw new Error('menu não abriu: ' + g.__thayla.getState());
-  }
-  g.render();
-  press('Enter'); step(1);
-  if (g.__thayla.getState() !== 'finalanim') {
-    throw new Error('animação não iniciou: ' + g.__thayla.getState());
-  }
-  step(30);
-  if (!g.finalAnim || g.finalAnim.t <= 0) throw new Error('tempo não avançou');
-  press('Space'); step(1);
-  if (!g.finalAnim.paused) throw new Error('pausa não funcionou');
-  press('Space'); step(1);
-  if (g.finalAnim.paused) throw new Error('não retomou');
-  press('Escape'); step(1);
-  if (g.__thayla.getState() !== 'title') {
-    throw new Error('não voltou ao título: ' + g.__thayla.getState());
-  }
 });
 
 log('--- estresse ---');

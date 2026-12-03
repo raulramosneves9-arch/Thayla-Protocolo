@@ -676,7 +676,9 @@ function defeatRaul(e) {
   flags.raul_fight = false;
   flags.raul_transformed = false;
   ebullets.length = 0;
-  bullets.length = 0;
+  /* não zera o array de balas durante a iteração de updateBullets:
+     marca cada projétil para ser removido com segurança no mesmo quadro */
+  for (var i = 0; i < bullets.length; i++) bullets[i].life = 0;
   Sfx.splat();
   Sfx.revert();
   bloodBurst(e.x, e.y, 8, '#784078');
@@ -1154,6 +1156,7 @@ function updateEnemies(dt) {
 function updateBullets(dt) {
   for (var i = bullets.length - 1; i >= 0; i--) {
     var b = bullets[i];
+    if (!b) continue;
     var dead = false;
 
     for (var s = 0; s < 2; s++) {
@@ -1666,7 +1669,6 @@ function backToTitle() {
   doc = null;
   keypadUI = null;
   choiceUI = null;
-  finalAnim = null;
   fadeA = 1;
   Sfx.setRain(0.32);
   checkSave();
@@ -1878,8 +1880,6 @@ function update(dt) {
     case 'dead': updateDead(dt); break;
     case 'ending': updateEnding(dt); break;
     case 'letter': updateLetter(dt); break;
-    case 'finalmenu': updateFinalMenu(dt); break;
-    case 'finalanim': updateFinalAnim(dt); break;
   }
 
   if (!trans && fadeA > 0) {

@@ -62,10 +62,8 @@ function render() {
 
   if (state === 'title') {
     drawTitleGame(g, false);
-  } else if (state === 'tutorial' || state === 'opening' || state === 'finalmenu') {
+  } else if (state === 'tutorial' || state === 'opening') {
     drawTitleGame(g, true);
-  } else if (state === 'finalanim') {
-    /* a animação é desenhada em resolução cheia depois do blit */
   } else if (state === 'ending' || state === 'letter') {
     g.fillStyle = '#04060a';
     g.fillRect(0, 0, VIEW_W, VIEW_H);
@@ -74,7 +72,6 @@ function render() {
   }
 
   blitGame();
-  if (state === 'finalanim') drawFinalAnim(CTX);
   drawOverlayUI(CTX);
 }
 
