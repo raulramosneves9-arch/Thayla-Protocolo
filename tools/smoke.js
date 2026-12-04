@@ -521,6 +521,158 @@ check('novas rotas: arquivo e estação de tratamento', () => {
   if (g.__thayla.getRoom().id !== 'laboratorio') throw new Error('comporta não abriu com purga e cartão');
 });
 
+log('--- guia de missão ---');
+check('guia aponta para a delegacia no início e desenha a seta', () => {
+  g.backToTitle();
+  g.newGame();
+  g.__thayla.setState('play');
+  const target = g.missionTarget();
+  if (!target || target.room !== 'delegacia') throw new Error('alvo inicial errado');
+  const wp = g.guideWaypoint(target);
+  const door = g.ROOMS.rua.doors.find(d => d.id === 'rua_delegacia');
+  if (!wp || wp.x !== door.ix || wp.y !== door.iy) throw new Error('seta não aponta para a porta da delegacia');
+
+  const drawn = [];
+  const originalFillText = g.CTX.fillText;
+  g.CTX.fillText = text => drawn.push(String(text));
+  try { g.render(); }
+  finally { g.CTX.fillText = originalFillText; }
+  if (!drawn.some(text => text.indexOf('DELEGACIA') >= 0)) throw new Error('rótulo do guia não foi desenhado');
+});
+
+check('guia acompanha cartão, chave, senha e armário', () => {
+  const f = g.__thayla.flags();
+  g.loadRoom('delegacia', { x: 480, y: 400 });
+  g.__thayla.setState('play');
+  f.seen_delegacia = true;
+  f.keycard = false;
+  f.key_farmacia = false;
+  f.reagent = false;
+  f.locker_open = false;
+  delete g.docs.senha;
+
+  let target = g.missionTarget();
+  if (!target || target.label !== 'CARTÃO R.P.D.') throw new Error('guia não apontou para o cartão');
+  let wp = g.guideWaypoint(target);
+  if (!wp || wp.x !== 726 || wp.y !== 342) throw new Error('coordenada do cartão errada');
+
+  f.keycard = true;
+  target = g.missionTarget();
+  if (!target || target.label !== 'CHAVE DA FARMÁCIA') throw new Error('guia não apontou para a chave');
+  wp = g.guideWaypoint(target);
+  if (!wp || wp.x !== 900 || wp.y !== 226) throw new Error('coordenada da chave errada');
+
+  f.key_farmacia = true;
+  target = g.missionTarget();
+  if (!target || target.label !== 'ANOTAÇÃO NO MONITOR') throw new Error('guia não apontou para a senha');
+
+  g.docs.senha = true;
+  target = g.missionTarget();
+  if (!target || target.label !== 'ARMÁRIO DE EVIDÊNCIAS') throw new Error('guia não apontou para o armário');
+
+  f.locker_open = true;
+  target = g.missionTarget();
+  if (!target || target.label !== 'CENTRAL DE EMERGÊNCIA') throw new Error('guia não apontou para o rádio');
+  wp = g.guideWaypoint(target);
+  if (!wp || !wp.door || wp.door.id !== 'delegacia_hospital') throw new Error('rota até o hospital errada');
+});
+
+check('guia acompanha energia, sangue, reagente, núcleo e síntese', () => {
+  const f = g.__thayla.flags();
+  f.keycard = true;
+  f.key_farmacia = true;
+  f.reagent = false;
+  f.locker_open = true;
+  f.hospital_radio = true;
+  f.seen_estacao = true;
+  f.pump_on = true;
+  f.power = false;
+  f.fuse = true;
+  f.blood = false;
+  f.core = false;
+  f.cure = false;
+  f.raul_done = false;
+  f.seen_lab = true;
+
+  g.loadRoom('laboratorio', { x: 400, y: 400 });
+  g.__thayla.setState('play');
+
+  let target = g.missionTarget();
+  if (!target || target.label !== 'QUADRO DE FUSÍVEIS') throw new Error('guia não apontou para os fusíveis');
+
+  f.power = true;
+  target = g.missionTarget();
+  if (!target || target.label !== 'CÂMARA FRIA') throw new Error('guia não apontou para a câmara fria');
+
+  f.blood = true;
+  target = g.missionTarget();
+  if (!target || target.label !== 'REAGENTE A-3') throw new Error('guia não apontou para o reagente');
+  let wp = g.guideWaypoint(target);
+  if (!wp || !wp.door || wp.door.id !== 'lab_estacao') throw new Error('rota até a farmácia errada');
+
+  f.reagent = true;
+  target = g.missionTarget();
+  if (!target || target.label !== 'NÚCLEO DA RAINHA') throw new Error('guia não apontou para o núcleo');
+  wp = g.guideWaypoint(target);
+  if (!wp || !wp.door || wp.door.id !== 'lab_estacao') throw new Error('rota até o esgoto errada');
+
+  f.core = true;
+  target = g.missionTarget();
+  if (!target || target.label !== 'CENTRÍFUGA') throw new Error('guia não apontou para a centrífuga');
+  wp = g.guideWaypoint(target);
+  if (!wp || wp.x !== 475 || wp.y !== 274) throw new Error('coordenada da centrífuga errada');
+
+  f.cure = true;
+  target = g.missionTarget();
+  if (!target || target.label !== 'ELEVADOR') throw new Error('guia não apontou para o elevador');
+  wp = g.guideWaypoint(target);
+  if (!wp || wp.x !== 894 || wp.y !== 128) throw new Error('coordenada do elevador errada');
+});
+
+check('guia evita porta trancada e escolhe rota curta quando liberada', () => {
+  const f = g.__thayla.flags();
+  f.seen_delegacia = true;
+  f.keycard = true;
+  f.key_farmacia = true;
+  f.locker_open = true;
+  f.hospital_radio = true;
+  f.seen_estacao = true;
+  f.pump_on = true;
+  f.power = false;
+  f.fuse = true;
+  f.crowbar = false;
+
+  g.loadRoom('rua', { x: 110, y: 340 });
+  g.__thayla.setState('play');
+  const lab = { room: 'laboratorio', x: 77, y: 66, label: 'TESTE' };
+
+  let wp = g.guideWaypoint(lab);
+  if (!wp || !wp.door || wp.door.id !== 'rua_delegacia') {
+    throw new Error('guia deveria evitar o bueiro trancado');
+  }
+
+  f.crowbar = true;
+  wp = g.guideWaypoint(lab);
+  if (!wp || !wp.door || wp.door.id !== 'rua_praca') {
+    throw new Error('guia deveria usar a rota curta pelo bueiro');
+  }
+});
+
+check('guia aponta para Raul no terraço', () => {
+  const f = g.__thayla.flags();
+  f.cure = true;
+  f.raul_done = false;
+  f.raul_intro = true;
+  g.loadRoom('terraco', { x: 400, y: 400 });
+  g.__thayla.setState('play');
+  const raul = g.__thayla.getRoom().enemies.find(e => e.type === 'raul' && !e.dead);
+  if (!raul) throw new Error('Raul não nasceu no terraço');
+  const target = g.missionTarget();
+  if (!target || target.label !== 'RAUL') throw new Error('guia não apontou para Raul');
+  const wp = g.guideWaypoint(target);
+  if (!wp || wp.x !== raul.x || wp.y !== raul.y) throw new Error('coordenada de Raul errada');
+});
+
 check('caixote derrubado por tiro, loot e persistência', () => {
   g.loadRoom('rua', { x: 300, y: 390 });
   g.__thayla.setState('play');

@@ -1222,6 +1222,147 @@ function doorLockMsg(d) {
   return d.lockMsg || 'Trancada.';
 }
 
+/* ---------------- guia de missão ---------------- */
+
+function guideItemTarget(id, type, label) {
+  var def = ROOMS[id];
+  if (!def) return null;
+  var items = def.items || [];
+  for (var i = 0; i < items.length; i++) {
+    if (items[i].t === type) {
+      return { room: id, x: items[i].x, y: items[i].y, label: label };
+    }
+  }
+  return null;
+}
+
+function guideInteractTarget(id, type, label) {
+  var def = ROOMS[id];
+  if (!def) return null;
+  var list = def.interacts || [];
+  for (var i = 0; i < list.length; i++) {
+    if (list[i].t === type) {
+      return { room: id, x: list[i].x, y: list[i].y, label: label };
+    }
+  }
+  return null;
+}
+
+function guideNoteTarget(id, noteId, label) {
+  var def = ROOMS[id];
+  if (!def) return null;
+  var list = def.notes || [];
+  for (var i = 0; i < list.length; i++) {
+    if (list[i].id === noteId) {
+      return { room: id, x: list[i].x, y: list[i].y, label: label };
+    }
+  }
+  return null;
+}
+
+function guideRoomTarget(id, label) {
+  var def = ROOMS[id];
+  if (!def) return null;
+  var spawn = def.spawn || { x: def.w / 2, y: def.h / 2 };
+  return { room: id, x: spawn.x, y: spawn.y, label: label };
+}
+
+function guideCoreTarget() {
+  if (roomId === 'esgoto' && room) {
+    for (var i = 0; i < room.items.length; i++) {
+      if (room.items[i].uid === 'core_drop') {
+        return { room: 'esgoto', x: room.items[i].x, y: room.items[i].y, label: 'NÚCLEO DA RAINHA' };
+      }
+    }
+    for (var j = 0; j < room.enemies.length; j++) {
+      if (room.enemies[j].type === 'queen' && !room.enemies[j].dead) {
+        return { room: 'esgoto', x: room.enemies[j].x, y: room.enemies[j].y, label: 'RAINHA' };
+      }
+    }
+  }
+  return { room: 'esgoto', x: 512, y: 300, label: 'NÚCLEO DA RAINHA' };
+}
+
+/* Próximo passo real da missão, considerando o que já foi feito. */
+function missionTarget() {
+  if (!room) return null;
+  if (flags.raul_done) return null;
+
+  if (roomId === 'terraco') {
+    for (var i = 0; i < room.enemies.length; i++) {
+      var e = room.enemies[i];
+      if (e.type === 'raul' && !e.dead) {
+        return { room: 'terraco', x: e.x, y: e.y, label: 'RAUL' };
+      }
+    }
+  }
+
+  if (flags.cure) return guideInteractTarget('laboratorio', 'elevator', 'ELEVADOR');
+
+  if (flags.power) {
+    if (!flags.blood) return guideInteractTarget('laboratorio', 'cold', 'CÂMARA FRIA');
+    if (!flags.reagent) return guideItemTarget('farmacia', 'reagent', 'REAGENTE A-3');
+    if (!flags.core) return guideCoreTarget();
+    return guideInteractTarget('laboratorio', 'synth', 'CENTRÍFUGA');
+  }
+
+  if (!flags.seen_delegacia) return guideRoomTarget('delegacia', 'DELEGACIA');
+  if (!flags.keycard) return guideItemTarget('delegacia', 'keycard', 'CARTÃO R.P.D.');
+  if (!flags.key_farmacia && !flags.reagent) {
+    return guideItemTarget('delegacia', 'key_farmacia', 'CHAVE DA FARMÁCIA');
+  }
+  if (!flags.locker_open) {
+    if (!docs.senha) return guideNoteTarget('delegacia', 'senha', 'ANOTAÇÃO NO MONITOR');
+    return guideInteractTarget('delegacia', 'keypad', 'ARMÁRIO DE EVIDÊNCIAS');
+  }
+  if (!flags.hospital_radio) return guideInteractTarget('hospital', 'radio', 'CENTRAL DE EMERGÊNCIA');
+  if (!flags.seen_estacao) return guideRoomTarget('estacao', 'ESTAÇÃO');
+  if (!flags.pump_on) return guideInteractTarget('estacao', 'pump', 'BOMBA DE PURGA');
+  return guideInteractTarget('laboratorio', 'fuse', 'QUADRO DE FUSÍVEIS');
+}
+
+/* Primeira porta do caminho até a sala do objetivo. */
+function guideDoorToward(fromId, toId, ignoreLocks) {
+  if (!fromId || !toId || fromId === toId) return null;
+  var queue = [fromId];
+  var seen = {}, prev = {};
+  seen[fromId] = true;
+
+  while (queue.length) {
+    var cur = queue.shift();
+    var def = ROOMS[cur];
+    if (!def) continue;
+    var doors = def.doors || [];
+    for (var i = 0; i < doors.length; i++) {
+      var d = doors[i];
+      if (!ignoreLocks && doorLocked(d)) continue;
+      var next = d.to;
+      if (!ROOMS[next] || seen[next]) continue;
+      seen[next] = true;
+      prev[next] = { from: cur, door: d };
+      if (next === toId) {
+        var node = toId;
+        while (prev[node] && prev[node].from !== fromId) node = prev[node].from;
+        return prev[node] ? prev[node].door : null;
+      }
+      queue.push(next);
+    }
+  }
+  return null;
+}
+
+/* Ponto imediato para onde a seta deve apontar. */
+function guideWaypoint(target) {
+  if (!target || !room) return null;
+  if (target.room === roomId) {
+    return { x: target.x, y: target.y, label: target.label, sameRoom: true };
+  }
+  var door = guideDoorToward(roomId, target.room, false) ||
+    guideDoorToward(roomId, target.room, true);
+  if (!door) return null;
+  return { x: door.ix, y: door.iy, label: target.label, door: door };
+}
+
 function findNearest() {
   if (!room) return null;
   var best = null, bd = 1e9, i, dd, d;

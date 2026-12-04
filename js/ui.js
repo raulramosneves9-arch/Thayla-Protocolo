@@ -121,6 +121,46 @@ function drawHUD(g) {
     spacedText(g, roomName.toUpperCase(), VIEW_W - 12, 16, 7, '#cfe0ee', 1.8, 'right');
     g.globalAlpha = 1;
   }
+
+  if (state === 'play') drawGuideArrow(g);
+}
+
+/* Seta de orientação: aponta para a próxima porta ou para o alvo da missão. */
+function drawGuideArrow(g) {
+  if (!room) return;
+  var target = missionTarget();
+  if (!target) return;
+  var wp = guideWaypoint(target);
+  if (!wp) return;
+
+  var dx = wp.x - player.x, dy = wp.y - player.y;
+  var d = Math.sqrt(dx * dx + dy * dy);
+  var ang = Math.atan2(dy, dx);
+  var cx = 21, cy = 37;
+  var pulse = 0.5 + Math.sin(tGlobal * 4) * 0.18;
+
+  fillCircle(g, cx, cy, 8, 'rgba(5,9,14,0.78)');
+  g.strokeStyle = 'rgba(216,176,96,' + pulse.toFixed(3) + ')';
+  g.lineWidth = 1;
+  g.beginPath();
+  g.arc(cx, cy, 7.5, 0, TAU);
+  g.stroke();
+
+  g.save();
+  g.translate(cx, cy);
+  g.rotate(ang);
+  g.fillStyle = '#e8c878';
+  g.beginPath();
+  g.moveTo(5.4, 0);
+  g.lineTo(-3.4, -3.6);
+  g.lineTo(-1.6, 0);
+  g.lineTo(-3.4, 3.6);
+  g.closePath();
+  g.fill();
+  g.restore();
+
+  var meters = Math.max(1, Math.round(d / 10));
+  textShadow(g, target.label + '  ' + meters + ' m', 33, 39.5, 6.1, '#d8c79a');
 }
 
 function drawPrompt(g) {
