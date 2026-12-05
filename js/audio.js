@@ -272,6 +272,10 @@ var Sfx = (function () {
       noise(0.16, 1250, 1.6, 0.2, 'bandpass');
       tone(230, 0.12, 'square', 0.06, 92);
     },
+    web: function () {
+      noise(0.2, 1900, 2.2, 0.13, 'highpass');
+      tone(260, 0.14, 'triangle', 0.05, 130);
+    },
     roar: function () { tone(110, 1.1, 'sawtooth', 0.2, 38); noise(0.8, 500, 0.6, 0.2); },
     chimeraRoar: function () {
       tone(74, 1.5, 'sawtooth', 0.22, 32);

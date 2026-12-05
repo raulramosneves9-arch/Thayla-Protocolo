@@ -55,6 +55,7 @@ var player = {
   footstepCd: 0,
   shootCd: 0, knifeCd: 0, dodge: 0, dodgeCd: 0, dodgeX: 0, dodgeY: 0,
   pullT: 0, pullX: 0, pullY: 0,
+  slowT: 0, slowMul: 1,
   inv: 0, hurt: 0, muzzle: 0, dead: false,
   mounted: false, pounce: false, pounceHits: null
 };
@@ -131,6 +132,9 @@ function makeEnemy(type, x, y, uid, mutateChance) {
     dead: false, deadT: 0, awake: false, touchCd: 0,
     stepCd: rand(0.2, 0.6), groanCd: rand(2.5, 5),
     dash: 0, dashDir: 0, wind: 0, acidCd: 3.5, spawnCd: 6, kneeling: false,
+    qKind: '', qSeq: 0, qAim: 0, qEnraged: false,
+    qWebCd: rand(4.0, 5.2), qPounceCd: rand(4.6, 6.2),
+    qLeapT: 0, qLeapDur: 0.5, qLeapSX: 0, qLeapSY: 0, qLeapTX: 0, qLeapTY: 0,
     roarT: 0, chargeCd: 0, tail: 0,
     tailCd: rand(0.8, 1.4), tailWind: 0, tailT: 0, tailDir: 0, tailHit: false,
     leapCd: rand(4.5, 6.5), leapWind: 0, leapT: 0, leapDur: 0.5,
@@ -272,6 +276,8 @@ function loadRoom(id, pos) {
   player.y = start.y;
   player.dodge = 0;
   player.pullT = 0;
+  player.slowT = 0;
+  player.slowMul = 1;
   player.footstepCd = 0;
   player.walkT = 0;
   lastEntry = { x: start.x, y: start.y };
@@ -466,6 +472,25 @@ function spawnAcidPool(x, y) {
     });
   }
   return acidPools[acidPools.length - 1];
+}
+
+function webSplat(x, y) {
+  for (var i = 0; i < 9; i++) {
+    var a = rand(0, TAU), sp = rand(16, 64);
+    parts.push({
+      x: x, y: y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - rand(4, 16),
+      life: rand(0.25, 0.55), max: 0.55, r: rand(0.7, 1.4),
+      c: 'rgba(228,238,252,0.85)', grav: 24, shape: 'line'
+    });
+  }
+  for (var j = 0; j < 6; j++) {
+    parts.push({
+      x: x + rand(-7, 7), y: y + rand(-7, 7),
+      vx: rand(-4, 4), vy: -rand(2, 10),
+      life: rand(0.4, 0.9), max: 0.9, r: rand(0.8, 1.8),
+      c: '#e8f0fa', grav: -2, shape: 'dot'
+    });
+  }
 }
 
 function updateAcidPools(dt) {
@@ -762,6 +787,8 @@ function killEnemy(e) {
   e.leapWind = 0;
   e.tailT = 0;
   e.tailWind = 0;
+  e.qKind = '';
+  e.qLeapT = 0;
   if (thaylaMode && e.type === 'brute') {
     e.fuseT = 0.45;
     e.fuseMax = 0.45;
@@ -1282,13 +1309,34 @@ function updateChimera(e, dt) {
   }
 }
 
-function spawnTicks(e) {
-  for (var i = 0; i < 2; i++) {
-    var t = makeEnemy('tick', e.x + rand(-26, 26), e.y + rand(-16, 16), null);
+function queenTickCount() {
+  var n = 0;
+  for (var i = 0; i < room.enemies.length; i++) {
+    var o = room.enemies[i];
+    if (!o.dead && o.type === 'tick') n++;
+  }
+  return n;
+}
+
+function spawnTicks(e, count) {
+  count = count || 2;
+  for (var i = 0; i < count; i++) {
+    var a = rand(0, TAU), rr = rand(22, 34);
+    var spot = freeSpotNear(e.x + Math.cos(a) * rr, e.y + Math.sin(a) * rr, 6);
+    var t = makeEnemy('tick', spot.x, spot.y, null);
     t.awake = true;
+    t.dodgeT = 0;
     room.enemies.push(t);
+    for (var j = 0; j < 5; j++) {
+      parts.push({
+        x: spot.x, y: spot.y, vx: rand(-30, 30), vy: rand(-34, -8),
+        life: rand(0.25, 0.6), max: 0.6, r: rand(1, 2),
+        c: pick(['#8a5a6a', '#5e8c2c', '#3a2342']), grav: 90, shape: 'dot'
+      });
+    }
   }
   Sfx.growl();
+  shake = Math.max(shake, 3);
 }
 
 function spitterAcidGlob(e) {
@@ -1372,48 +1420,232 @@ function updateSpitter(e, dt) {
   }
 }
 
+function queenAimNow(e) {
+  return Math.atan2(player.y - e.y, player.x - e.x);
+}
+
+function queenBegin(e, kind) {
+  var hard = !!thaylaMode;
+  var phase2 = e.hp <= e.maxhp * 0.5;
+  e.qKind = kind;
+
+  if (kind === 'acid') {
+    e.qAim = queenAimNow(e);
+    e.atkWind = hard ? 0.42 : 0.58;
+    if (phase2) e.atkWind *= 0.82;
+    e.acidCd = hard ? 2.4 : 3.2;
+    e.atkCd = hard ? 0.45 : 0.7;
+    Sfx.spitCharge();
+  } else if (kind === 'web') {
+    e.qAim = queenAimNow(e);
+    e.atkWind = hard ? 0.44 : 0.6;
+    if (phase2) e.atkWind *= 0.85;
+    e.qWebCd = hard ? 4.4 : 5.8;
+    e.atkCd = hard ? 0.5 : 0.75;
+    Sfx.spitCharge();
+  } else if (kind === 'pounce') {
+    e.atkWind = hard ? 0.56 : 0.76;
+    if (phase2) e.atkWind *= 0.85;
+    e.qPounceCd = hard ? 5.0 : 6.8;
+    e.atkCd = hard ? 0.55 : 0.8;
+    Sfx.growl();
+  } else {
+    e.atkWind = hard ? 0.68 : 0.88;
+    e.spawnCd = hard ? 8.5 : 11.0;
+    e.atkCd = hard ? 0.6 : 0.9;
+    Sfx.growl();
+  }
+}
+
 function queenAcid(e) {
   Sfx.acid();
-  for (var i = -1; i <= 1; i++) {
-    var a = e.aim + i * 0.22;
+  var hard = !!thaylaMode;
+  var phase2 = e.hp <= e.maxhp * 0.5;
+  var shots = hard ? (phase2 ? 5 : 4) : (phase2 ? 5 : 3);
+  var spread = phase2 ? 0.24 : 0.2;
+  var sp = hard ? 172 : 150;
+
+  for (var i = 0; i < shots; i++) {
+    var a = e.qAim + (i - (shots - 1) / 2) * spread;
     ebullets.push({
-      x: e.x + Math.cos(a) * 18, y: e.y + Math.sin(a) * 18,
-      vx: Math.cos(a) * 148, vy: Math.sin(a) * 148, r: 4, life: 3
+      x: e.x + Math.cos(a) * 18, y: e.y - 2 + Math.sin(a) * 18,
+      vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: 4.2, life: 3,
+      dmg: e.dmg, kind: 'bile'
+    });
+  }
+
+  /* na fúria, cospe também bolhas que deixam poça no chão */
+  if (phase2) {
+    queenAcidGlob(e, 0);
+    if (hard) queenAcidGlob(e, 24);
+  }
+}
+
+function queenAcidGlob(e, off) {
+  off = off || 0;
+  var spot = freeSpotNear(player.x + rand(-14, 14) + off, player.y + rand(-12, 12), 12);
+  ebullets.push({
+    kind: 'glob', x: e.x, y: e.y - 2, sx: e.x, sy: e.y - 2,
+    tx: spot.x, ty: spot.y, t: 0, dur: 0.85, h: 0,
+    r: 6, life: 3, dmg: e.dmg
+  });
+}
+
+function queenWeb(e) {
+  Sfx.web();
+  var hard = !!thaylaMode;
+  var phase2 = e.hp <= e.maxhp * 0.5;
+  var shots = phase2 ? (hard ? 3 : 2) : 1;
+  var sp = hard ? 150 : 132;
+
+  for (var i = 0; i < shots; i++) {
+    var a = e.qAim + (i - (shots - 1) / 2) * 0.17;
+    ebullets.push({
+      kind: 'web', x: e.x + Math.cos(a) * 18, y: e.y - 2 + Math.sin(a) * 18,
+      vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: 5, life: 2.8,
+      dmg: 0, slowT: hard ? 2.8 : 2.2, slowMul: hard ? 0.4 : 0.5
     });
   }
 }
 
+function queenPounceStart(e) {
+  e.qLeapSX = e.x;
+  e.qLeapSY = e.y;
+  var spot = chimeraLandingSpot();
+  e.qLeapTX = spot.x;
+  e.qLeapTY = spot.y;
+  e.qLeapDur = thaylaMode ? 0.4 : 0.5;
+  e.qLeapT = e.qLeapDur;
+  e.airOff = 0;
+  Sfx.roar();
+  shake = Math.max(shake, 4);
+}
+
+function queenLand(e) {
+  var hard = !!thaylaMode;
+  e.airOff = 0;
+  shake = Math.max(shake, hard ? 10 : 8);
+  Sfx.boom();
+  shockwaves.push({
+    x: e.x, y: e.y, r: 8, max: 60,
+    life: 0.45, maxLife: 0.45, c: '#c8a0d8'
+  });
+  for (var i = 0; i < 20; i++) {
+    var a = i * TAU / 20 + rand(-0.12, 0.12);
+    parts.push({
+      x: e.x, y: e.y + 3,
+      vx: Math.cos(a) * rand(40, 120), vy: Math.sin(a) * rand(12, 46),
+      life: rand(0.3, 0.6), max: 0.6, r: rand(1, 2.4),
+      c: pick(['#4a3a52', '#63406e', '#2a1a30']), grav: 110, shape: 'dot'
+    });
+  }
+  if (dist(e.x, e.y, player.x, player.y) < 54 + player.hw) {
+    damagePlayer(hard ? 24 : 18, e.x, e.y);
+  }
+  e.atkCd = hard ? 0.7 : 0.95;
+}
+
+function queenSummon(e) {
+  var hard = !!thaylaMode;
+  var cap = hard ? 6 : 4;
+  var alive = queenTickCount();
+  if (alive >= cap) { e.spawnCd = 3; return; }
+  spawnTicks(e, Math.min(hard ? 3 : 2, cap - alive));
+}
+
 function updateQueen(e, dt) {
+  var hard = !!thaylaMode;
+  var phase2 = e.hp <= e.maxhp * 0.5;
+
+  /* fase de fúria: acelera e encurta as esperas */
+  if (phase2 && !e.qEnraged) {
+    e.qEnraged = true;
+    e.speed *= hard ? 1.35 : 1.2;
+    e.atkCd = 0;
+    e.acidCd = Math.min(e.acidCd, 0.5);
+    e.qWebCd = Math.min(e.qWebCd, 1.0);
+    e.qPounceCd = Math.min(e.qPounceCd, 1.4);
+    e.spawnCd = Math.min(e.spawnCd, 1.8);
+    Sfx.roar();
+    shake = Math.max(shake, 7);
+    showToast('A RAINHA DO NINHO ESTÁ FURIOSA');
+    for (var ri = 0; ri < 22; ri++) {
+      var ra = ri * TAU / 22;
+      parts.push({
+        x: e.x, y: e.y - 4,
+        vx: Math.cos(ra) * rand(40, 110), vy: Math.sin(ra) * rand(20, 70),
+        life: rand(0.35, 0.7), max: 0.7, r: rand(1, 2.2),
+        c: pick(['#c58ae0', '#e0b8ee', '#7a3352']), grav: 40, shape: 'dot'
+      });
+    }
+  }
+
   e.atkCd = Math.max(0, e.atkCd - dt);
   e.spawnCd -= dt;
   e.acidCd -= dt;
-  var d = dist(e.x, e.y, player.x, player.y);
+  e.qWebCd -= dt;
+  e.qPounceCd -= dt;
 
+  /* salto em andamento: arco até o ponto marcado */
+  if (e.qLeapT > 0) {
+    e.qLeapT = Math.max(0, e.qLeapT - dt);
+    var prog = 1 - e.qLeapT / Math.max(0.01, e.qLeapDur);
+    e.x = e.qLeapSX + (e.qLeapTX - e.qLeapSX) * prog;
+    e.y = e.qLeapSY + (e.qLeapTY - e.qLeapSY) * prog;
+    e.airOff = Math.sin(Math.PI * clamp(prog, 0, 1)) * (hard ? 52 : 44);
+    e.moving = true;
+    if (e.qLeapT <= 0) {
+      e.x = e.qLeapTX;
+      e.y = e.qLeapTY;
+      queenLand(e);
+    }
+    return;
+  }
+
+  /* preparando o próximo ataque */
   if (e.atkWind > 0) {
     e.atkWind -= dt;
-    if (e.atkWind <= 0) queenAcid(e);
-    return;
-  }
-  if (e.dash > 0) {
-    e.dash -= dt;
-    moveWithCollision(e, Math.cos(e.dashDir) * 150 * dt, Math.sin(e.dashDir) * 150 * dt);
-    if (d < e.reach) { damagePlayer(16, e.x, e.y); e.dash = 0; }
+    e.moving = false;
+    if (e.atkWind <= 0) {
+      var kind = e.qKind;
+      e.qKind = '';
+      if (kind === 'acid') queenAcid(e);
+      else if (kind === 'web') queenWeb(e);
+      else if (kind === 'pounce') queenPounceStart(e);
+      else if (kind === 'summon') queenSummon(e);
+    }
     return;
   }
 
-  if (d > 62) moveWithCollision(e, Math.cos(e.aim) * e.speed * dt, Math.sin(e.aim) * e.speed * dt);
+  if (e.stun > 0) return;
 
-  if (e.atkCd <= 0 && d < 250) {
-    e.atkWind = 0.55;
-    e.atkCd = 2.8;
-  } else if (e.spawnCd <= 0) {
-    e.spawnCd = 8;
-    spawnTicks(e);
+  var d = dist(e.x, e.y, player.x, player.y);
+  e.moving = d > 76;
+  if (d > 76) {
+    moveWithCollision(e, Math.cos(e.aim) * e.speed * dt, Math.sin(e.aim) * e.speed * dt);
   }
 
   if (d < e.reach && e.touchCd <= 0) {
-    damagePlayer(12, e.x, e.y);
-    e.touchCd = 1.0;
+    damagePlayer(e.dmg + (hard ? 2 : 0), e.x, e.y);
+    e.touchCd = hard ? 0.8 : 1.0;
+  }
+
+  if (e.atkCd > 0) return;
+
+  var los = hasLineOfSight(e.x, e.y, player.x, player.y);
+  var ready = {};
+  if (los && d < 360 && e.acidCd <= 0) ready.acid = true;
+  if (los && d > 34 && d < 330 && e.qWebCd <= 0) ready.web = true;
+  if (los && d > 54 && d < 330 && e.qPounceCd <= 0) ready.pounce = true;
+  if (e.spawnCd <= 0 && queenTickCount() < (hard ? 6 : 4)) ready.summon = true;
+
+  var order = phase2 ? ['pounce', 'web', 'acid', 'summon'] : ['acid', 'web', 'summon', 'pounce'];
+  for (var oi = 0; oi < order.length; oi++) {
+    var key = order[(e.qSeq + oi) % order.length];
+    if (!ready[key]) continue;
+    e.qSeq = (e.qSeq + oi + 1) % order.length;
+    queenBegin(e, key);
+    return;
   }
 }
 
@@ -1580,6 +1812,15 @@ function updateEbullets(dt) {
       continue;
     }
     if (dist(b.x, b.y, player.x, player.y) < 9) {
+      if (b.kind === 'web') {
+        if (player.dodge > 0) continue;
+        player.slowT = Math.max(player.slowT, b.slowT || 2.4);
+        player.slowMul = Math.min(player.slowMul || 1, b.slowMul || 0.45);
+        webSplat(b.x, b.y);
+        Sfx.web();
+        ebullets.splice(i, 1);
+        continue;
+      }
       damagePlayer(b.dmg || 11, b.x, b.y);
       acidSplash(b.x, b.y);
       ebullets.splice(i, 1);
@@ -2152,6 +2393,8 @@ function newGame(thayla) {
   player.inv = 0;
   player.hurt = 0;
   player.pullT = 0;
+  player.slowT = 0;
+  player.slowMul = 1;
   setMounted(false, true);
   objective = LORE.objectives.start;
   state = 'play';
@@ -2169,6 +2412,8 @@ function retry() {
   player.inv = 1.6;
   player.hurt = 0;
   player.pullT = 0;
+  player.slowT = 0;
+  player.slowMul = 1;
   bullets.length = 0;
   ebullets.length = 0;
   if (roomId === 'terraco' && !flags.raul_done) {
@@ -2234,6 +2479,8 @@ function updatePlay(dt) {
   p.inv = Math.max(0, p.inv - dt);
   p.hurt = Math.max(0, p.hurt - dt);
   p.muzzle = Math.max(0, p.muzzle - dt);
+  p.slowT = Math.max(0, p.slowT - dt);
+  if (p.slowT <= 0) p.slowMul = 1;
 
   /* mira */
   var wx = cam.x + Input.mouse.x, wy = cam.y + Input.mouse.y;
@@ -2303,7 +2550,7 @@ function updatePlay(dt) {
   } else if (len > 0) {
     p.moving = true;
     p.walkT += dt * (p.mounted ? 1.35 : 1);
-    var moveSpeed = p.speed * (p.mounted ? 1.55 : 1);
+    var moveSpeed = p.speed * (p.mounted ? 1.55 : 1) * (p.slowT > 0 ? p.slowMul : 1);
     moveWithCollision(p, mx * moveSpeed * dt, my * moveSpeed * dt);
   } else {
     p.moving = false;

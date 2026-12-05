@@ -1177,6 +1177,91 @@ check('rainha e raul existem', () => {
   if (!g.__thayla.getRoom().enemies.some(e => e.type === 'raul')) throw new Error('sem raul');
 });
 
+check('aranha-rainha usa teia e desacelera a jogadora', () => {
+  g.newGame(true);
+  g.__thayla.flags().seen_esgoto = true;
+  g.loadRoom('esgoto', { x: 512, y: 400 });
+  g.__thayla.setState('play');
+  const room = g.__thayla.getRoom();
+  const q = room.enemies.find(e => e.type === 'queen');
+  if (!q) throw new Error('rainha não carregou');
+  room.enemies.forEach(e => { if (e !== q) e.dead = true; });
+  const p = g.player;
+  q.x = 380; q.y = 300;
+  p.x = 520; p.y = 300; p.hp = 500; p.maxhp = 500;
+  p.inv = 0; p.dodge = 0; p.slowT = 0; p.slowMul = 1;
+  q.qAim = Math.atan2(p.y - q.y, p.x - q.x);
+  g.ebullets.length = 0;
+  g.queenWeb(q);
+  for (let i = 0; i < 60; i++) g.updateEbullets(1 / 60);
+  if (p.slowT <= 0) throw new Error('teia não desacelerou');
+  if (p.slowMul >= 1) throw new Error('multiplicador de lentidão não aplicado');
+});
+
+check('salto da aranha-rainha causa dano em área', () => {
+  g.newGame(true);
+  g.__thayla.flags().seen_esgoto = true;
+  g.loadRoom('esgoto', { x: 512, y: 400 });
+  g.__thayla.setState('play');
+  const room = g.__thayla.getRoom();
+  const q = room.enemies.find(e => e.type === 'queen');
+  if (!q) throw new Error('rainha não carregou');
+  room.enemies.forEach(e => { if (e !== q) e.dead = true; });
+  const p = g.player;
+  q.x = 380; q.y = 300;
+  p.x = 560; p.y = 300; p.hp = 1000; p.maxhp = 1000;
+  p.inv = 0; p.dodge = 0;
+  g.queenPounceStart(q);
+  if (q.qLeapT <= 0) throw new Error('salto não iniciou');
+  for (let i = 0; i < 60; i++) g.updateQueen(q, 1 / 60);
+  if (q.qLeapT > 0) throw new Error('salto não terminou');
+  if (p.hp >= 1000) throw new Error('queda não feriu a jogadora');
+});
+
+check('aranha-rainha enfurece e chama o ninho com limite', () => {
+  g.newGame(true);
+  g.__thayla.flags().seen_esgoto = true;
+  g.loadRoom('esgoto', { x: 512, y: 400 });
+  g.__thayla.setState('play');
+  const room = g.__thayla.getRoom();
+  const q = room.enemies.find(e => e.type === 'queen');
+  if (!q) throw new Error('rainha não carregou');
+  room.enemies.forEach(e => { if (e !== q) e.dead = true; });
+  q.hp = Math.ceil(q.maxhp * 0.4);
+  const speed0 = q.speed;
+  g.updateQueen(q, 1 / 60);
+  if (!q.qEnraged) throw new Error('rainha não enfureceu');
+  if (q.speed <= speed0) throw new Error('rainha não acelerou na fúria');
+  q.spawnCd = 0;
+  for (let i = 0; i < 6; i++) { q.spawnCd = 0; g.queenSummon(q); }
+  const ticks = room.enemies.filter(e => e.type === 'tick' && !e.dead).length;
+  if (ticks <= 0) throw new Error('rainha não chamou filhotes');
+  if (ticks > 6) throw new Error('passou do limite de filhotes: ' + ticks);
+});
+
+check('luta da aranha-rainha roda 900 quadros', () => {
+  g.newGame(true);
+  g.__thayla.flags().seen_esgoto = true;
+  g.loadRoom('esgoto', { x: 512, y: 400 });
+  g.__thayla.setState('play');
+  const p = g.player;
+  p.maxhp = 100000; p.hp = 100000; p.dead = false;
+  const q = g.__thayla.getRoom().enemies.find(e => e.type === 'queen');
+  q.hp = Math.ceil(q.maxhp * 0.5);
+  for (let i = 0; i < 900; i++) {
+    g.Input.down['KeyW'] = i % 80 < 20;
+    g.Input.down['KeyD'] = i % 60 < 25;
+    g.Input.down['KeyA'] = i % 90 < 15;
+    g.update(1 / 60);
+    if (g.ebullets.length > 200) throw new Error('projéteis da rainha acumulando');
+    const ticks = g.__thayla.getRoom().enemies.filter(e => e.type === 'tick' && !e.dead).length;
+    if (ticks > 6) throw new Error('filhotes passaram do limite');
+    if (g.__thayla.getAcidPools().length > 30) throw new Error('poças acumulando');
+  }
+  g.Input.down['KeyW'] = false; g.Input.down['KeyD'] = false; g.Input.down['KeyA'] = false;
+  g.newGame(false);
+});
+
 check('brute muta e permanece mutante ao reentrar', () => {
   g.loadRoom('praca', { x: 600, y: 560 });
   g.__thayla.setState('play');

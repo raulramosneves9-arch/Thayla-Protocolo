@@ -1111,10 +1111,15 @@ var Art = (function () {
 
   function drawQueen(g, e, t) {
     var hurt = e.flash > 0;
+    var air = e.airOff || 0;
     var pulse = 0.5 + Math.sin(t * 5 + e.seed) * 0.5;
     var bob = Math.sin(t * 2.2 + e.seed) * 1.4;
-    var wind = e.atkWind > 0 ? clamp(1 - e.atkWind / 0.55, 0, 1) : 0;
-    var charge = e.dash > 0 ? 1 : 0;
+    var windKind = e.qKind || '';
+    var webWind = windKind === 'web';
+    var summonWind = windKind === 'summon';
+    var windMax = windKind === 'pounce' ? 0.76 : summonWind ? 0.88 : webWind ? 0.6 : 0.58;
+    var wind = e.atkWind > 0 ? clamp(1 - e.atkWind / windMax, 0, 1) : 0;
+    var charge = (e.dash > 0 || e.qLeapT > 0) ? 1 : 0;
     var swell = 1 + wind * 0.1 + Math.sin(t * 3 + e.seed) * 0.015;
 
     var shellD = hurt ? '#4c3a52' : '#1b101f';
@@ -1123,14 +1128,15 @@ var Art = (function () {
     var fleshD = hurt ? '#d8b4bc' : '#471d34';
     var flesh = hurt ? '#f4dce2' : '#7a3352';
     var bone = hurt ? '#fff6de' : '#d2c4a2';
-    var acidD = hurt ? '#e4ffac' : '#5e8c2c';
-    var acid = hurt ? '#fbffd2' : '#b8ea5c';
-    var glow = 0.32 + pulse * 0.4 + wind * 0.22;
+    var acidD = hurt ? '#e4ffac' : (webWind ? '#8a9ab0' : summonWind ? '#7a3c8a' : '#5e8c2c');
+    var acid = hurt ? '#fbffd2' : (webWind ? '#dfe8ff' : summonWind ? '#c58ae0' : '#b8ea5c');
+    var glow = 0.32 + pulse * 0.4 + wind * 0.22 + (e.qEnraged ? 0.14 : 0);
 
-    drawShadow(g, e.x, e.y + 16, 31 + swell * 3, 10, 0.4);
+    var shadowScale = 1 - Math.min(0.42, air / 130);
+    drawShadow(g, e.x, e.y + 16, (31 + swell * 3) * shadowScale, 10 * shadowScale, 0.4 * shadowScale);
 
     g.save();
-    g.translate(e.x, e.y + bob);
+    g.translate(e.x, e.y + bob - air);
     g.rotate(e.aim);
     g.scale(swell, swell);
 
@@ -1250,8 +1256,24 @@ var Art = (function () {
       g.globalAlpha = 0.45 + wind * 0.4;
       fillCircle(g, 27, 0, 3.4 + wind * 2.4, acid);
       g.globalAlpha = 1;
-      g.fillStyle = 'rgba(190,240,100,0.7)';
+      g.fillStyle = webWind ? 'rgba(228,238,252,0.82)'
+        : summonWind ? 'rgba(224,184,238,0.82)' : 'rgba(190,240,100,0.7)';
       g.fillRect(23, 1.4, 2 + wind * 4, 1.2);
+
+      if (webWind) {
+        g.strokeStyle = 'rgba(228,238,252,0.75)'; g.lineWidth = 0.6;
+        for (var wl = -1; wl <= 1; wl++) {
+          g.beginPath();
+          g.moveTo(26, wl * 3);
+          g.lineTo(26 + 7 + wind * 5, wl * 6);
+          g.stroke();
+        }
+      }
+      if (summonWind) {
+        g.globalAlpha = 0.4 + 0.3 * Math.sin(t * 12);
+        fillCircle(g, -8, 0, 5 + wind * 3, '#e0b8ee');
+        g.globalAlpha = 1;
+      }
     }
 
     g.restore();

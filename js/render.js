@@ -419,12 +419,56 @@ function drawEnemies(g) {
 
     /* telegrafia de ataque */
     if (e.atkWind > 0 || e.wind > 0) {
-      var teleC = e.type === 'spitter' ? '#c8f06a' : '#ff8a6a';
+      var teleC = e.type === 'spitter' ? '#c8f06a'
+        : (e.type === 'queen' ? (e.qKind === 'web' ? '#dfe8ff' : e.qKind === 'summon' ? '#c58ae0' : '#ff8a6a') : '#ff8a6a');
       var teleR = e.hw + 6 + (e.type === 'spitter' ? 2 + Math.sin(tGlobal * 30) * 1.5 : 0);
       g.globalAlpha = 0.5 + 0.4 * Math.sin(tGlobal * 30);
       g.strokeStyle = teleC; g.lineWidth = 1;
       g.beginPath(); g.arc(e.x, e.y, teleR, 0, TAU); g.stroke();
       g.globalAlpha = 1;
+    }
+
+    /* marcação do salto da rainha */
+    if (e.type === 'queen') {
+      if (e.qKind === 'pounce' && e.atkWind > 0) {
+        var pw = 1 - clamp(e.atkWind / (thaylaMode ? 0.56 : 0.76), 0, 1);
+        g.globalAlpha = 0.18 + 0.2 * Math.sin(tGlobal * 16);
+        g.strokeStyle = '#e0b8ee'; g.lineWidth = 1.6;
+        g.beginPath(); g.ellipse(player.x, player.y + 4, 30 + pw * 10, 14 + pw * 5, 0, 0, TAU); g.stroke();
+        g.globalAlpha = 0.5;
+        g.setLineDash([4, 5]);
+        g.beginPath(); g.moveTo(e.x, e.y - 4); g.lineTo(player.x, player.y); g.stroke();
+        g.setLineDash([]);
+        g.globalAlpha = 1;
+      }
+      if (e.qLeapT > 0) {
+        var lk = 1 - clamp(e.qLeapT / Math.max(0.01, e.qLeapDur), 0, 1);
+        g.globalAlpha = 0.22 + lk * 0.5;
+        g.fillStyle = 'rgba(200,140,220,0.2)';
+        g.beginPath(); g.ellipse(e.qLeapTX, e.qLeapTY + 4, 30, 14, 0, 0, TAU); g.fill();
+        g.strokeStyle = '#e0b8ee'; g.lineWidth = 2;
+        g.beginPath(); g.arc(e.qLeapTX, e.qLeapTY + 4, 32, 0, TAU); g.stroke();
+        g.globalAlpha = 1;
+      }
+      if (e.qKind === 'summon' && e.atkWind > 0) {
+        g.globalAlpha = 0.16 + 0.16 * Math.sin(tGlobal * 18);
+        g.strokeStyle = '#c58ae0'; g.lineWidth = 1.4;
+        g.beginPath(); g.arc(e.x, e.y, 28 + Math.sin(tGlobal * 9) * 5, 0, TAU); g.stroke();
+        g.beginPath(); g.arc(e.x, e.y, 38 + Math.sin(tGlobal * 9 + 1) * 5, 0, TAU); g.stroke();
+        g.globalAlpha = 1;
+      }
+      if (e.qKind === 'web' && e.atkWind > 0) {
+        g.globalAlpha = 0.38 + 0.18 * Math.sin(tGlobal * 26);
+        g.strokeStyle = 'rgba(228,238,252,0.85)'; g.lineWidth = 1;
+        for (var wv = -1; wv <= 1; wv++) {
+          var wa = e.qAim + wv * 0.16;
+          g.beginPath();
+          g.moveTo(e.x + Math.cos(wa) * 20, e.y - 2 + Math.sin(wa) * 20);
+          g.lineTo(e.x + Math.cos(wa) * 58, e.y - 2 + Math.sin(wa) * 58);
+          g.stroke();
+        }
+        g.globalAlpha = 1;
+      }
     }
 
     /* aviso do golpe de rabo */
@@ -451,6 +495,9 @@ function drawEnemies(g) {
           text(g, 'QUIMERA MUTANTE', bx + bw / 2, by - 5, 5.4, '#e8a0a0', 'center', true);
         } else if (e.type === 'raul') {
           text(g, e.form === 'monster' ? 'RAUL — MUTANTE' : 'RAUL', bx + bw / 2, by - 4, 5.2, '#d8b060', 'center', true);
+        } else if (e.type === 'queen') {
+          text(g, e.qEnraged ? 'RAINHA DO NINHO — FÚRIA' : 'RAINHA DO NINHO',
+            bx + bw / 2, by - 4, 5.2, e.qEnraged ? '#e0a0f0' : '#d8b8e8', 'center', true);
         }
       }
     }
@@ -461,6 +508,22 @@ function drawPlayerLayer(g) {
   if (!player || player.dead) return;
   if (player.mounted) Art.drawMount(g, player, tGlobal);
   else Art.drawThayla(g, player, tGlobal, { aiming: true });
+
+  /* teia presa nos pés: mostra a lentidão */
+  if (player.slowT > 0) {
+    var sa = Math.min(1, player.slowT * 1.4) * 0.62;
+    g.globalAlpha = sa;
+    g.strokeStyle = '#e8f0fa'; g.lineWidth = 0.9;
+    for (var wi = 0; wi < 6; wi++) {
+      var wa = wi * TAU / 6 + tGlobal * 0.7;
+      g.beginPath();
+      g.moveTo(player.x, player.y + 4);
+      g.lineTo(player.x + Math.cos(wa) * (7 + (wi % 2) * 4),
+        player.y + 4 + Math.sin(wa) * (4 + (wi % 2) * 2));
+      g.stroke();
+    }
+    g.globalAlpha = 1;
+  }
 }
 
 function drawBullets(g) {
@@ -485,6 +548,21 @@ function drawBullets(g) {
       g.globalAlpha = 1;
       fillCircle(g, e.x, e.y - h, e.r, '#d8f06a');
       fillCircle(g, e.x - 1.2, e.y - h - 1.2, e.r * 0.45, '#f4ffc0');
+      continue;
+    }
+    if (e.kind === 'web') {
+      g.globalAlpha = 0.3;
+      fillCircle(g, e.x, e.y, e.r + 2.5, 'rgba(210,228,250,0.7)');
+      g.globalAlpha = 1;
+      fillCircle(g, e.x, e.y, e.r * 0.75, '#e8f0fa');
+      g.strokeStyle = 'rgba(228,238,252,0.85)'; g.lineWidth = 0.8;
+      for (var wb = 0; wb < 4; wb++) {
+        var wba = wb * TAU / 4 + tGlobal * 3;
+        g.beginPath();
+        g.moveTo(e.x, e.y);
+        g.lineTo(e.x + Math.cos(wba) * (e.r + 3), e.y + Math.sin(wba) * (e.r + 3));
+        g.stroke();
+      }
       continue;
     }
     var bile = e.kind === 'bile';
