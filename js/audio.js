@@ -226,6 +226,11 @@ var Sfx = (function () {
       tone(rand(95, 130), 0.08, 'square', 0.06, 60);
     },
     splat: function () { noise(0.16, 420, 0.7, 0.26); tone(90, 0.14, 'sine', 0.1, 40); },
+    boom: function () {
+      noise(0.5, 190, 0.6, 0.34);
+      tone(58, 0.55, 'sine', 0.3, 26);
+      tone(120, 0.3, 'triangle', 0.14, 48);
+    },
     hurt: function () {
       tone(260, 0.18, 'sawtooth', 0.28, 95);
       tone(120, 0.28, 'triangle', 0.2, 60);

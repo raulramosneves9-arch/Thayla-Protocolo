@@ -149,7 +149,315 @@ check('menu do título visível', () => {
   try { g.render(); }
   finally { g.GCTX.fillText = originalFillText; }
   if (!drawn.includes('NOVO JOGO')) throw new Error('opção NOVO JOGO não foi renderizada');
+  if (!drawn.includes('MODO THAYLA')) throw new Error('opção MODO THAYLA não foi renderizada');
 });
+check('botão MODO THAYLA mostra a confirmação', () => {
+  g.backToTitle();
+  g.titleChoose('thayla');
+  if (g.__thayla.getState() !== 'choice') throw new Error('confirmação não abriu');
+  if (!g.choiceUI || g.choiceUI.message.indexOf('Nivel De Gameplay da Thayla') < 0) {
+    throw new Error('mensagem do MODO THAYLA ausente');
+  }
+  const drawn = [];
+  const originalFillText = g.CTX.fillText;
+  g.CTX.fillText = text => drawn.push(String(text));
+  try { g.render(); }
+  finally { g.CTX.fillText = originalFillText; }
+  if (!drawn.some(text => text.indexOf('Tem certeza que quer continuar?') >= 0)) {
+    throw new Error('texto de confirmação não foi desenhado');
+  }
+  g.choiceUI.options[1].action();
+  if (g.__thayla.getState() !== 'title') throw new Error('cancelar não voltou ao título');
+});
+check('SIM no MODO THAYLA inicia a partida no modo difícil', () => {
+  const opening = g.LORE.opening;
+  g.LORE.opening = [];
+  g.localStorage.setItem('thayla_tut_done', '1');
+  try {
+    g.backToTitle();
+    g.titleChoose('thayla');
+    g.choiceUI.options[0].action();
+    if (!g.__thayla.isThayla()) throw new Error('partida não iniciou no modo Thayla');
+    if (g.__thayla.getState() !== 'play') throw new Error('partida não iniciou');
+  } finally {
+    g.LORE.opening = opening;
+    g.localStorage.removeItem('thayla_tut_done');
+    g.newGame(false);
+  }
+});
+
+log('--- MODO THAYLA: quimera ---');
+
+function chimeraOf(mode) {
+  g.newGame(mode);
+  g.__thayla.flags().seen_delegacia = true;
+  g.loadRoom('delegacia', { x: 540, y: 420 });
+  return g.__thayla.getRoom().enemies.find(e => e.type === 'chimera');
+}
+
+function chargeWindupFrames(mode) {
+  const e = chimeraOf(mode);
+  const p = g.player;
+  p.x = 600; p.y = 350; p.hp = 100; p.inv = 0;
+  e.awake = true; e.roarT = 0; e.atkCd = 0; e.chargeCd = 0;
+  e.stun = 0; e.atkWind = 0; e.dash = 0; e.charging = false;
+  e.tailCd = 999; e.leapCd = 999;
+  let started = -1;
+  for (let i = 0; i < 200; i++) {
+    const before = e.charging;
+    g.updateChimera(e, 1 / 60);
+    if (!before && e.charging) started = i;
+    if (e.dash > 0) return i - started;
+  }
+  return -1;
+}
+
+function chargeDashTravel(mode) {
+  const e = chimeraOf(mode);
+  const p = g.player;
+  p.x = 900; p.y = 300; p.hp = 100000; p.maxhp = 100000; p.inv = 0;
+  e.awake = true; e.roarT = 0; e.stun = 0; e.atkWind = 0;
+  e.x = 500; e.y = 300; e.touchCd = 999;
+  e.tailCd = 999; e.leapCd = 999;
+  e.dash = mode ? 0.55 : 0.42;
+  e.dashDir = 0;
+  const x0 = e.x;
+  for (let i = 0; i < 120 && e.dash > 0; i++) g.updateChimera(e, 1 / 60);
+  return e.x - x0;
+}
+
+function chargeDashTurn(mode) {
+  const e = chimeraOf(mode);
+  const p = g.player;
+  p.x = 500; p.y = 100; p.hp = 100000; p.maxhp = 100000;
+  e.awake = true; e.roarT = 0; e.stun = 0; e.atkWind = 0;
+  e.x = 500; e.y = 300; e.touchCd = 999;
+  e.tailCd = 999; e.leapCd = 999;
+  e.dash = 0.3; e.dashDir = 0;
+  for (let i = 0; i < 5; i++) g.updateChimera(e, 1 / 60);
+  return e.dashDir;
+}
+
+check('modo difícil deixa a Quimera mais rápida e forte', () => {
+  const normal = chimeraOf(false);
+  const hard = chimeraOf(true);
+  if (!normal || !hard) throw new Error('Quimera não carregou');
+  if (!g.__thayla.isThayla()) throw new Error('modo Thayla não ativou');
+  if (hard.speed <= normal.speed) throw new Error('Quimera do modo Thayla não é mais rápida');
+  if (hard.hp < normal.hp) throw new Error('Quimera do modo Thayla tem menos vida');
+  if (hard.dmg <= normal.dmg) throw new Error('Quimera do modo Thayla não causa mais dano');
+});
+
+check('investida da Quimera tem aviso menor no modo difícil', () => {
+  const normal = chargeWindupFrames(false);
+  const hard = chargeWindupFrames(true);
+  if (normal < 0 || hard < 0) throw new Error('investida não disparou');
+  if (hard >= normal) throw new Error('aviso da investida não ficou mais curto');
+});
+
+check('investida da Quimera é mais longa e persegue no modo difícil', () => {
+  const normalDist = chargeDashTravel(false);
+  const hardDist = chargeDashTravel(true);
+  if (hardDist <= normalDist * 2) throw new Error('investida não ficou mais longa');
+  const normalTurn = chargeDashTurn(false);
+  const hardTurn = chargeDashTurn(true);
+  if (Math.abs(normalTurn) > 0.001) throw new Error('investida normal não deveria perseguir');
+  if (Math.abs(hardTurn) < 0.1) throw new Error('investida do modo difícil não persegue');
+  g.newGame(false);
+});
+
+function chimeraDuel(opts) {
+  const e = chimeraOf(true);
+  g.__thayla.setState('play');
+  const p = g.player;
+  p.x = opts.px; p.y = opts.py;
+  p.hp = 100; p.maxhp = 100; p.inv = 0; p.dodge = 0; p.pullT = 0;
+  e.x = opts.ex === undefined ? 720 : opts.ex;
+  e.y = opts.ey === undefined ? 250 : opts.ey;
+  e.awake = true; e.roarT = 0; e.stun = 0;
+  e.atkWind = 0; e.dash = 0; e.charging = false;
+  e.tailWind = 0; e.tailT = 0; e.leapWind = 0; e.leapT = 0;
+  e.atkCd = opts.atkCd || 0;
+  e.chargeCd = opts.chargeCd === undefined ? 999 : opts.chargeCd;
+  e.tailCd = opts.tailCd === undefined ? 999 : opts.tailCd;
+  e.leapCd = opts.leapCd === undefined ? 999 : opts.leapCd;
+  return { e, p };
+}
+
+check('rabo da Quimera acerta e puxa a jogadora', () => {
+  const { e, p } = chimeraDuel({ px: 620, py: 250, tailCd: 0 });
+  let hit = false;
+  for (let i = 0; i < 200; i++) {
+    g.updateChimera(e, 1 / 60);
+    if (p.pullT > 0) { hit = true; break; }
+  }
+  if (!hit) throw new Error('rabo não acertou a jogadora');
+  if (p.hp >= 100) throw new Error('rabo não causou dano');
+  const before = g.dist(p.x, p.y, e.x, e.y);
+  for (let i = 0; i < 8; i++) g.updatePlay(1 / 60);
+  const after = g.dist(p.x, p.y, e.x, e.y);
+  if (after >= before - 5) throw new Error('jogadora não foi puxada para perto');
+});
+
+check('salto da Quimera cai e causa dano em área', () => {
+  const { e, p } = chimeraDuel({ px: 500, py: 250, leapCd: 0 });
+  let launched = false, landed = false;
+  for (let i = 0; i < 240; i++) {
+    g.updateChimera(e, 1 / 60);
+    if (e.leapT > 0) launched = true;
+    if (launched && e.leapT <= 0 && e.airOff === 0) { landed = true; break; }
+  }
+  if (!launched) throw new Error('salto não começou');
+  if (!landed) throw new Error('salto não terminou');
+  if (p.hp >= 100) throw new Error('queda do salto não causou dano');
+  if (!e.leapTX || !e.leapTY) throw new Error('ponto de queda não foi marcado');
+});
+
+check('habilidades novas ficam desligadas no modo normal', () => {
+  const { e } = chimeraDuel({ px: 620, py: 250, tailCd: 0, leapCd: 0 });
+  g.__thayla.setThaylaMode(false);
+  for (let i = 0; i < 300; i++) g.updateChimera(e, 1 / 60);
+  if (e.tailWind > 0 || e.tailT > 0) throw new Error('rabo apareceu no modo normal');
+  if (e.leapWind > 0 || e.leapT > 0) throw new Error('salto apareceu no modo normal');
+  g.newGame(false);
+});
+
+/* ---- MODO THAYLA: outras criaturas ---- */
+
+function thaylaRoom(id, pos) {
+  g.newGame(true);
+  g.loadRoom(id, pos || { x: 300, y: 300 });
+  g.__thayla.setState('play');
+  return g.__thayla.getRoom();
+}
+
+check('zumbi comum fica bem mais rápido no modo Thayla', () => {
+  g.newGame(false);
+  g.loadRoom('praca', { x: 300, y: 300 });
+  const normal = g.__thayla.getRoom().enemies.find(e => e.type === 'walker');
+  const room = thaylaRoom('praca', { x: 300, y: 300 });
+  const hard = room.enemies.find(e => e.type === 'walker');
+  if (!normal || !hard) throw new Error('zumbi não carregou');
+  if (hard.speed < normal.speed * 2) {
+    throw new Error('zumbi do modo Thayla não ficou bem mais rápido: ' + hard.speed);
+  }
+  g.newGame(false);
+});
+
+check('zumbi do modo Thayla desvia das duas primeiras balas', () => {
+  const room = thaylaRoom('praca', { x: 300, y: 300 });
+  const w = room.enemies.find(e => e.type === 'walker');
+  const p = g.player;
+  p.x = 200; p.y = 500; p.hp = 1000; p.maxhp = 1000; p.inv = 0;
+  room.enemies.forEach(en => { if (en !== w) en.dead = true; });
+
+  let spot = { x: 500, y: 300 };
+  for (let y = 120; y < 460 && !spot.free; y += 20) {
+    for (let x = 120; x < 900; x += 20) {
+      if (!g.pointInSolid(x, y) && !g.pointInSolid(x - 12, y)) {
+        spot = { x, y, free: true }; break;
+      }
+    }
+  }
+  w.x = spot.x; w.y = spot.y; w.awake = true; w.hp = w.maxhp; w.bulletDodges = 2;
+  w.dodgeT = 0; w.atkCd = 999;
+
+  function shootAt() {
+    g.bullets.length = 0;
+    g.bullets.push({ x: w.x - 8, y: w.y, vx: 360, vy: 0, life: 1, dmg: 20 });
+    for (let i = 0; i < 6; i++) g.updateBullets(1 / 60);
+  }
+
+  const hp0 = w.hp;
+  shootAt();
+  if (w.hp !== hp0) throw new Error('primeira bala não foi desviada');
+  if (w.bulletDodges !== 1) throw new Error('esquiva não consumiu a primeira bala');
+  w.dodgeT = 0;
+  shootAt();
+  if (w.hp !== hp0) throw new Error('segunda bala não foi desviada');
+  if (w.bulletDodges !== 0) throw new Error('esquiva não consumiu a segunda bala');
+  w.dodgeT = 0;
+  shootAt();
+  if (w.hp >= hp0) throw new Error('terceira bala deveria acertar');
+
+  g.__thayla.setThaylaMode(false);
+  const nw = w;
+  nw.hp = nw.maxhp; nw.bulletDodges = 2; nw.dodgeT = 0; nw.dead = false;
+  g.bullets.length = 0;
+  g.bullets.push({ x: nw.x - 8, y: nw.y, vx: 360, vy: 0, life: 1, dmg: 20 });
+  const nhp = nw.hp;
+  for (let i = 0; i < 6; i++) g.updateBullets(1 / 60);
+  if (nw.hp >= nhp) throw new Error('zumbi normal não deveria desviar');
+  g.newGame(false);
+});
+
+check('cuspidor do modo Thayla cria poça de ácido que fere', () => {
+  const room = thaylaRoom('hospital', { x: 400, y: 200 });
+  const sp = room.enemies.find(e => e.type === 'spitter');
+  if (!sp) throw new Error('cuspidor não carregou');
+  const p = g.player;
+  p.x = 400; p.y = 250; p.hp = 100; p.maxhp = 100; p.inv = 0;
+  sp.x = 380; sp.y = 220; sp.volley = 1;
+  g.ebullets.length = 0;
+  g.__thayla.getAcidPools().length = 0;
+  g.spitterSpit(sp);
+  const glob = g.ebullets.find(b => b.kind === 'glob');
+  if (!glob) throw new Error('cuspidor não cuspiu a bolha de ácido');
+  g.updateEbullets(glob.dur + 0.05);
+  const pools = g.__thayla.getAcidPools();
+  if (!pools.length) throw new Error('poça de ácido não nasceu');
+  p.x = pools[0].x; p.y = pools[0].y; p.hp = 100; p.inv = 0;
+  for (let i = 0; i < 120; i++) g.updateAcidPools(1 / 60);
+  if (p.hp >= 100) throw new Error('poça de ácido não causou dano');
+
+  g.__thayla.setThaylaMode(false);
+  g.ebullets.length = 0;
+  g.__thayla.getAcidPools().length = 0;
+  sp.volley = 1;
+  g.spitterSpit(sp);
+  if (g.ebullets.some(b => b.kind === 'glob')) throw new Error('poça apareceu no modo normal');
+  if (g.__thayla.getAcidPools().length) throw new Error('poça nasceu no modo normal');
+  g.newGame(false);
+});
+
+check('mutante explode ao morrer no modo Thayla', () => {
+  const room = thaylaRoom('praca', { x: 600, y: 560 });
+  const brute = room.enemies.find(e => e.type === 'brute');
+  if (!brute) throw new Error('brute não carregou');
+  const p = g.player;
+  p.hp = 100; p.maxhp = 100; p.inv = 0;
+  p.x = brute.x + 20; p.y = brute.y;
+  brute.mutateChance = 1;
+  g.__thayla.getShockwaves().length = 0;
+  const originalRandom = Math.random;
+  try {
+    Math.random = () => 0;
+    g.hurtEnemy(brute, 999, 1, 0);
+    if (!brute.transformPending) throw new Error('brute não iniciou a mutação');
+    g.updateEnemies(0.6);
+  } finally {
+    Math.random = originalRandom;
+  }
+  if (!g.__thayla.getShockwaves().length) throw new Error('explosão não aconteceu');
+  if (p.hp >= 100) throw new Error('explosão não feriu a jogadora');
+  g.updateEnemies(0.3);
+  if (!brute.transformed) throw new Error('brute não reviveu depois da explosão');
+  if (brute.maxhp < 300) throw new Error('mutante do modo Thayla não ficou mais forte');
+
+  g.__thayla.setThaylaMode(false);
+  g.__thayla.getShockwaves().length = 0;
+  const b2 = g.__thayla.getRoom().enemies.find(e => e.type === 'brute' && !e.dead);
+  if (b2) {
+    b2.mutateChance = 1; b2.fuseT = 0;
+    const hpBefore = p.hp;
+    g.hurtEnemy(b2, 999, 1, 0);
+    g.updateEnemies(1);
+    if (g.__thayla.getShockwaves().length) throw new Error('explosão apareceu no modo normal');
+    if (p.hp < hpBefore) throw new Error('explosão feriu no modo normal');
+  }
+  g.newGame(false);
+});
+
 check('tutorial PC completo', () => {
   g.beginTutorial('menu');
   step(2);
@@ -1177,6 +1485,30 @@ check('500 quadros variados', () => {
   }
   g.Input.mouse.down = false;
   hold('KeyW', false); hold('KeyD', false); hold('KeyA', false);
+});
+
+check('modo Thayla roda com esquivas, poças e explosões', () => {
+  g.newGame(true);
+  g.__thayla.setState('play');
+  g.loadRoom('praca', { x: 600, y: 560 });
+  g.__thayla.setState('play');
+  g.player.maxhp = 100000;
+  g.player.hp = 100000;
+  const room = g.__thayla.getRoom();
+  const brute = room.enemies.find(e => e.type === 'brute');
+  brute.mutateChance = 1;
+  for (let i = 0; i < 500; i++) {
+    g.Input.mouse.down = i % 4 === 0;
+    g.Input.mouse.x = 240 + Math.sin(i / 15) * 120;
+    g.Input.mouse.y = 140 + Math.cos(i / 20) * 80;
+    if (i === 90 || i === 300) g.hurtEnemy(brute, 9999, 1, 0);
+    step(1);
+    if (g.bullets.length > 200) throw new Error('balas acumulando');
+    if (g.ebullets.length > 200) throw new Error('projéteis inimigos acumulando');
+    if (g.__thayla.getAcidPools().length > 40) throw new Error('poças acumulando');
+  }
+  g.Input.mouse.down = false;
+  g.newGame(false);
 });
 
 log(failures === 0 ? '\nTODOS OS TESTES PASSARAM' : '\n' + failures + ' FALHA(S)');

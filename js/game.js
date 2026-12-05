@@ -37,6 +37,8 @@ var shake = 0, shakeX = 0, shakeY = 0;
 var fadeA = 0, trans = null;
 var vignette = 0, flash = 0;
 var tGlobal = 0;
+var thaylaMode = false;
+var nextRunThayla = false;
 var roomName = '', roomNameT = 0;
 var toastMsg = null;
 var nearest = null;
@@ -52,11 +54,13 @@ var player = {
   aim: 0, face: 1, speed: 84, walkT: 0, moving: false,
   footstepCd: 0,
   shootCd: 0, knifeCd: 0, dodge: 0, dodgeCd: 0, dodgeX: 0, dodgeY: 0,
+  pullT: 0, pullX: 0, pullY: 0,
   inv: 0, hurt: 0, muzzle: 0, dead: false,
   mounted: false, pounce: false, pounceHits: null
 };
 
 var bullets = [], ebullets = [], parts = [], floaters = [];
+var acidPools = [], shockwaves = [];
 
 /* ---------------- utilidades ---------------- */
 
@@ -93,6 +97,14 @@ function itemName(t) {
   }[t] || 'Item';
 }
 
+/* Ajustes de dificuldade do MODO THAYLA por criatura. */
+var THAYLA_ENEMY = {
+  walker: { hp: 120, speed: 64, dmg: 12, reach: 15, windup: 0.26 },
+  spitter: { hp: 120, speed: 30, dmg: 11, reach: 14, windup: 0.48 },
+  brute: { hp: 380, dmg: 26 },
+  chimera: { hp: 720, speed: 48, dmg: 30, reach: 32, windup: 0.42 }
+};
+
 function makeEnemy(type, x, y, uid, mutateChance) {
   var S = {
     walker: { hp: 105, speed: 26, dmg: 10, reach: 14, windup: 0.34, hw: 6, hh: 7 },
@@ -105,6 +117,11 @@ function makeEnemy(type, x, y, uid, mutateChance) {
     raul: { hp: 1200, speed: 54, dmg: 16, reach: 16, windup: 0.35, hw: 6, hh: 7 }
   }[type] || { hp: 100, speed: 24, dmg: 10, reach: 14, windup: 0.34, hw: 6, hh: 7 };
 
+  var hard = thaylaMode && THAYLA_ENEMY[type];
+  if (hard) {
+    for (var sk in hard) S[sk] = hard[sk];
+  }
+
   return {
     type: type, uid: uid || null, x: x, y: y, hw: S.hw, hh: S.hh,
     hp: S.hp, maxhp: S.hp, speed: S.speed, dmg: S.dmg,
@@ -115,9 +132,14 @@ function makeEnemy(type, x, y, uid, mutateChance) {
     stepCd: rand(0.2, 0.6), groanCd: rand(2.5, 5),
     dash: 0, dashDir: 0, wind: 0, acidCd: 3.5, spawnCd: 6, kneeling: false,
     roarT: 0, chargeCd: 0, tail: 0,
+    tailCd: rand(0.8, 1.4), tailWind: 0, tailT: 0, tailDir: 0, tailHit: false,
+    leapCd: rand(4.5, 6.5), leapWind: 0, leapT: 0, leapDur: 0.5,
+    leapSX: 0, leapSY: 0, leapTX: 0, leapTY: 0, airOff: 0,
     mutateChance: mutateChance === undefined ? (type === 'brute' ? 0.4 : 0) : mutateChance,
     transformPending: false, transformT: 0, transformed: false, charging: false,
-    form: 'human', transforming: false
+    form: 'human', transforming: false,
+    bulletDodges: type === 'walker' ? 2 : 0, dodgeT: 0, dodgeDir: 0,
+    fuseT: 0, fuseMax: 0.55, exploded: false, volley: 0
   };
 }
 
@@ -249,12 +271,15 @@ function loadRoom(id, pos) {
   player.x = start.x;
   player.y = start.y;
   player.dodge = 0;
+  player.pullT = 0;
   player.footstepCd = 0;
   player.walkT = 0;
   lastEntry = { x: start.x, y: start.y };
 
   bullets.length = 0;
   ebullets.length = 0;
+  acidPools.length = 0;
+  shockwaves.length = 0;
   nearest = null;
 
   roomName = def.name;
@@ -405,6 +430,79 @@ function spark(x, y) {
   }
 }
 
+/* ponto livre mais próximo (usado por projéteis que caem no chão) */
+function freeSpotNear(x, y, pad) {
+  pad = pad || 0;
+  var tx = clamp(x, 18 + pad, room.w - 18 - pad);
+  var ty = clamp(y, 18 + pad, room.h - 18 - pad);
+  if (!pointInSolid(tx, ty)) return { x: tx, y: ty };
+  var rings = [26, 48, 74];
+  for (var r = 0; r < rings.length; r++) {
+    for (var i = 0; i < 16; i++) {
+      var a = i * TAU / 16;
+      var nx = clamp(tx + Math.cos(a) * rings[r], 18 + pad, room.w - 18 - pad);
+      var ny = clamp(ty + Math.sin(a) * rings[r], 18 + pad, room.h - 18 - pad);
+      if (!pointInSolid(nx, ny)) return { x: nx, y: ny };
+    }
+  }
+  return { x: tx, y: ty };
+}
+
+function spawnAcidPool(x, y) {
+  var spot = freeSpotNear(x, y, 10);
+  acidPools.push({
+    x: spot.x, y: spot.y, r: 25, grow: 0.15,
+    life: 6.2, max: 6.2, tick: 0, seed: rand(0, TAU)
+  });
+  Sfx.acid();
+  acidSplash(spot.x, spot.y);
+  shake = Math.max(shake, 2.4);
+  for (var i = 0; i < 8; i++) {
+    var a = rand(0, TAU), sp = rand(8, 40);
+    parts.push({
+      x: spot.x, y: spot.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - rand(4, 20),
+      life: rand(0.3, 0.8), max: 0.8, r: rand(1, 2.2),
+      c: pick(['#b8ea5c', '#7fe08a', '#5e8c2c']), grav: 30, shape: 'dot'
+    });
+  }
+  return acidPools[acidPools.length - 1];
+}
+
+function updateAcidPools(dt) {
+  for (var i = acidPools.length - 1; i >= 0; i--) {
+    var P = acidPools[i];
+    P.life -= dt;
+    P.grow = Math.min(1, P.grow + dt * 4.5);
+    P.tick = Math.max(0, P.tick - dt);
+    if (P.life <= 0) { acidPools.splice(i, 1); continue; }
+
+    if (Math.random() < dt * 7) {
+      var ba = rand(0, TAU), br = Math.sqrt(Math.random()) * P.r * 0.75 * P.grow;
+      parts.push({
+        x: P.x + Math.cos(ba) * br, y: P.y + Math.sin(ba) * br * 0.55,
+        vx: rand(-3, 3), vy: -rand(4, 13),
+        life: rand(0.25, 0.6), max: 0.6, r: rand(0.6, 1.6),
+        c: 'rgba(190,240,110,0.85)', grav: -6, shape: 'dot'
+      });
+    }
+
+    if (P.grow < 0.55 || P.tick > 0) continue;
+    if (dist(player.x, player.y, P.x, P.y) < P.r * 0.92 + player.hw) {
+      if (damagePlayer(thaylaMode ? 6 : 4, P.x, P.y)) P.tick = 0.7;
+    }
+  }
+}
+
+function updateShockwaves(dt) {
+  for (var i = shockwaves.length - 1; i >= 0; i--) {
+    var w = shockwaves[i];
+    w.life -= dt;
+    var k = 1 - clamp(w.life / w.maxLife, 0, 1);
+    w.r = w.max * k;
+    if (w.life <= 0) shockwaves.splice(i, 1);
+  }
+}
+
 function addBlood(x, y, r) {
   if (!room) return;
   room.blood.push({
@@ -468,8 +566,8 @@ function damageBreakable(crate, damage) {
 /* ---------------- combate ---------------- */
 
 function damagePlayer(n, sx, sy) {
-  if (!player || player.dead || player.inv > 0 || player.dodge > 0) return;
-  if (state !== 'play' || trans) return;
+  if (!player || player.dead || player.inv > 0 || player.dodge > 0) return false;
+  if (state !== 'play' || trans) return false;
 
   player.hp -= n;
   player.inv = 0.85;
@@ -491,6 +589,7 @@ function damagePlayer(n, sx, sy) {
     state = 'dead';
     Sfx.roar();
   }
+  return true;
 }
 
 function hurtEnemy(e, dmg, vx, vy) {
@@ -595,6 +694,51 @@ function updateRaulTransform(e, dt) {
   }
 }
 
+function bruteExplode(e) {
+  var radius = 68;
+  var dmg = thaylaMode ? 26 : 20;
+  Sfx.boom();
+  shake = Math.max(shake, 11);
+  shockwaves.push({
+    x: e.x, y: e.y, r: 8, max: radius + 10,
+    life: 0.5, maxLife: 0.5, c: '#b0504a'
+  });
+  for (var i = 0; i < 26; i++) {
+    var a = i * TAU / 26 + rand(-0.1, 0.1);
+    var sp = rand(60, 190);
+    parts.push({
+      x: e.x, y: e.y - 4,
+      vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - rand(10, 40),
+      life: rand(0.3, 0.8), max: 0.8, r: rand(1.2, 3.2),
+      c: pick(['#8a2a3a', '#c04a3a', '#e07a4a', '#5a2030']),
+      grav: 150, shape: 'dot'
+    });
+  }
+  for (var k = 0; k < 10; k++) {
+    parts.push({
+      x: e.x + rand(-8, 8), y: e.y - rand(2, 14),
+      vx: rand(-18, 18), vy: -rand(20, 70),
+      life: rand(0.3, 0.7), max: 0.7, r: rand(1.5, 3),
+      c: 'rgba(255,170,90,0.85)', grav: -20, shape: 'dot'
+    });
+  }
+  addBlood(e.x, e.y, 20);
+
+  if (dist(player.x, player.y, e.x, e.y) < radius + player.hw) {
+    damagePlayer(dmg, e.x, e.y);
+  }
+
+  for (var j = 0; j < room.enemies.length; j++) {
+    var o = room.enemies[j];
+    if (o === e || o.dead) continue;
+    if (o.type === 'raul' || o.type === 'queen' || o.type === 'chimera') continue;
+    if (dist(o.x, o.y, e.x, e.y) < radius) {
+      var oa = Math.atan2(o.y - e.y, o.x - e.x);
+      hurtEnemy(o, 22, Math.cos(oa), Math.sin(oa));
+    }
+  }
+}
+
 function killEnemy(e) {
   if (e.type === 'raul') { defeatRaul(e); return; }
 
@@ -603,6 +747,7 @@ function killEnemy(e) {
     e.transformPending = true;
     e.transformT = 0.85;
     e.deadT = 0;
+    if (thaylaMode) { e.fuseT = 0.55; e.fuseMax = 0.55; e.exploded = false; }
     Sfx.splat();
     addBlood(e.x, e.y, 16);
     shake = Math.max(shake, 5);
@@ -612,6 +757,16 @@ function killEnemy(e) {
 
   e.dead = true;
   e.deadT = 0;
+  e.airOff = 0;
+  e.leapT = 0;
+  e.leapWind = 0;
+  e.tailT = 0;
+  e.tailWind = 0;
+  if (thaylaMode && e.type === 'brute') {
+    e.fuseT = 0.45;
+    e.fuseMax = 0.45;
+    e.exploded = false;
+  }
   Sfx.splat();
   bloodBurst(e.x, e.y, 12);
   addBlood(e.x, e.y, e.type === 'queen' ? 26 : 10);
@@ -630,6 +785,7 @@ function killEnemy(e) {
 
   if (e.type === 'chimera') {
     flags.chimera_dead = true;
+    player.pullT = 0;
     var chimeraWs = world[roomId];
     if (chimeraWs) {
       chimeraWs.chimeraX = e.x;
@@ -646,13 +802,16 @@ function transformBrute(e, silent) {
   e.transformPending = false;
   e.transformed = true;
   e.form = 'abomination';
-  e.hp = 260;
-  e.maxhp = 260;
-  e.speed = 42;
-  e.dmg = 32;
-  e.reach = 27;
-  e.hw = 14;
-  e.hh = 14;
+  e.fuseT = 0;
+  e.exploded = false;
+  var hard = !!thaylaMode;
+  e.hp = hard ? 320 : 260;
+  e.maxhp = e.hp;
+  e.speed = hard ? 48 : 42;
+  e.dmg = hard ? 38 : 32;
+  e.reach = hard ? 29 : 27;
+  e.hw = hard ? 15 : 14;
+  e.hh = hard ? 15 : 14;
   e.atkCd = 0.7;
   e.stun = silent ? 0.25 : 0.8;
   e.awake = true;
@@ -751,7 +910,7 @@ function melee() {
     if (crateDist < Math.max(crate.w, crate.h) / 2 + 20) {
       var crateAngle = Math.atan2(cy - player.y, cx - player.x);
       if (Math.abs(angDiff(player.aim, crateAngle)) < 0.95) {
-        damageBreakable(crate, flags.crowbar ? 2 : 1);
+        damageBreakable(crate, crate.hp);
       }
     }
   }
@@ -782,6 +941,34 @@ function separate(e) {
   }
 }
 
+/* zumbi rápido do modo Thayla: desvia das duas primeiras balas */
+function walkerDodgeBullet(e, b) {
+  if (e.dodgeT > 0) return false;
+  if ((e.bulletDodges || 0) <= 0) return false;
+  var sp = Math.hypot(b.vx, b.vy);
+  if (sp < 0.001) return false;
+  var px = -b.vy / sp, py = b.vx / sp;
+  var sideA = pointInSolid(e.x + px * 18, e.y + py * 18);
+  var sideB = pointInSolid(e.x - px * 18, e.y - py * 18);
+  if (sideA && !sideB) { px = -px; py = -py; }
+  else if (!sideA && !sideB && Math.random() < 0.5) { px = -px; py = -py; }
+
+  e.bulletDodges = Math.max(0, (e.bulletDodges || 0) - 1);
+  e.dodgeT = 0.2;
+  e.dodgeDir = Math.atan2(py, px);
+  e.stepCd = Math.min(e.stepCd, 0.12);
+  Sfx.zombieStep();
+  for (var i = 0; i < 7; i++) {
+    parts.push({
+      x: e.x + rand(-4, 4), y: e.y - rand(0, 9),
+      vx: -px * rand(20, 60) + rand(-12, 12), vy: -py * rand(20, 60) + rand(-12, 12),
+      life: rand(0.18, 0.4), max: 0.4, r: rand(0.6, 1.5),
+      c: 'rgba(150,160,150,0.7)', grav: 10, shape: 'dot'
+    });
+  }
+  return true;
+}
+
 function updateBasicEnemy(e, dt) {
   e.atkCd = Math.max(0, e.atkCd - dt);
   var d = dist(e.x, e.y, player.x, player.y);
@@ -796,6 +983,15 @@ function updateBasicEnemy(e, dt) {
     } else return;
   }
   if (e.stun > 0) return;
+
+  /* esquiva lateral rápida (modo Thayla) */
+  if (e.dodgeT > 0) {
+    e.dodgeT = Math.max(0, e.dodgeT - dt);
+    moveWithCollision(e, Math.cos(e.dodgeDir) * e.speed * 4.2 * dt,
+      Math.sin(e.dodgeDir) * e.speed * 4.2 * dt);
+    e.moving = true;
+    return;
+  }
 
   if (e.type === 'brute' && e.dash > 0) {
     e.dash = Math.max(0, e.dash - dt);
@@ -856,23 +1052,72 @@ function updateBasicEnemy(e, dt) {
   if (e.stepCd <= 0 && d < 240 &&
       (e.type === 'walker' || e.type === 'crawler') && dist(e.x, e.y, oldX, oldY) > 0.1) {
     Sfx.zombieStep();
-    e.stepCd = e.type === 'crawler' ? rand(0.38, 0.55) : rand(0.62, 0.88);
+    e.stepCd = e.type === 'crawler' ? rand(0.38, 0.55)
+      : (thaylaMode ? rand(0.34, 0.48) : rand(0.62, 0.88));
   }
 }
 
+function chimeraTailHits(e) {
+  var ox = e.x, oy = e.y - 10;
+  var len = 150;
+  var dx = Math.cos(e.tailDir), dy = Math.sin(e.tailDir);
+  var px = player.x - ox, py = player.y - oy;
+  var proj = px * dx + py * dy;
+  if (proj < 6 || proj > len) return false;
+  var perp = Math.abs(px * -dy + py * dx);
+  if (perp > 10 + player.hw) return false;
+  return hasLineOfSight(ox, oy, player.x, player.y);
+}
+
+function chimeraLandingSpot() {
+  var tx = clamp(player.x, 26, room.w - 26);
+  var ty = clamp(player.y, 26, room.h - 26);
+  if (!pointInSolid(tx, ty)) return { x: tx, y: ty };
+  for (var i = 0; i < 16; i++) {
+    var a = i * TAU / 16;
+    var nx = clamp(tx + Math.cos(a) * 34, 26, room.w - 26);
+    var ny = clamp(ty + Math.sin(a) * 34, 26, room.h - 26);
+    if (!pointInSolid(nx, ny)) return { x: nx, y: ny };
+  }
+  return { x: tx, y: ty };
+}
+
+function chimeraLand(e) {
+  e.airOff = 0;
+  shake = Math.max(shake, 10);
+  Sfx.roar();
+  for (var i = 0; i < 18; i++) {
+    var a = i * TAU / 18;
+    parts.push({
+      x: e.x, y: e.y + 2,
+      vx: Math.cos(a) * rand(50, 130), vy: Math.sin(a) * rand(18, 55),
+      life: rand(0.3, 0.6), max: 0.6, r: rand(1.2, 2.6),
+      c: pick(['#7a6a52', '#9a7448', '#b08a55']), grav: 120, shape: 'dot'
+    });
+  }
+  if (dist(e.x, e.y, player.x, player.y) < 56 + player.hw) {
+    damagePlayer(thaylaMode ? 24 : 18, e.x, e.y);
+  }
+  e.atkCd = thaylaMode ? 0.9 : 1.2;
+}
+
 function updateChimera(e, dt) {
+  var hard = thaylaMode;
   e.atkCd = Math.max(0, e.atkCd - dt);
   e.chargeCd = Math.max(0, (e.chargeCd || 0) - dt);
   e.touchCd = Math.max(0, e.touchCd - dt);
+  e.tailCd = Math.max(0, (e.tailCd || 0) - dt);
+  e.leapCd = Math.max(0, (e.leapCd || 0) - dt);
   var d = dist(e.x, e.y, player.x, player.y);
   var los = hasLineOfSight(e.x, e.y, player.x, player.y);
 
   if (!e.awake) {
-    if ((d < 205 && los) || e.flash > 0) {
+    if ((d < (hard ? 250 : 205) && los) || e.flash > 0) {
       e.awake = true;
       e.roarT = 1.15;
-      e.atkCd = 1.3;
-      e.chargeCd = 1.4;
+      e.atkCd = hard ? 0.7 : 1.3;
+      e.chargeCd = hard ? 2.4 : 1.4;
+      e.leapCd = hard ? Math.max(e.leapCd, 3.6) : e.leapCd;
       Sfx.chimeraRoar();
       shake = Math.max(shake, 8);
       showToast('QUIMERA MUTANTE — NÃO DEIXE ELA CHEGAR PERTO');
@@ -888,14 +1133,82 @@ function updateChimera(e, dt) {
   }
   if (e.stun > 0) return;
 
+  /* salto em andamento: sobe em arco e cai no ponto marcado */
+  if (e.leapT > 0) {
+    e.leapT = Math.max(0, e.leapT - dt);
+    var prog = 1 - e.leapT / e.leapDur;
+    e.x = e.leapSX + (e.leapTX - e.leapSX) * prog;
+    e.y = e.leapSY + (e.leapTY - e.leapSY) * prog;
+    e.airOff = Math.sin(Math.PI * clamp(prog, 0, 1)) * 46;
+    e.moving = true;
+    if (e.leapT <= 0) {
+      e.x = e.leapTX;
+      e.y = e.leapTY;
+      chimeraLand(e);
+    }
+    return;
+  }
+
+  /* agachada antes do salto */
+  if (e.leapWind > 0) {
+    e.leapWind -= dt;
+    e.moving = false;
+    if (e.leapWind <= 0) {
+      e.leapSX = e.x;
+      e.leapSY = e.y;
+      var spot = chimeraLandingSpot();
+      e.leapTX = spot.x;
+      e.leapTY = spot.y;
+      e.leapDur = hard ? 0.5 : 0.6;
+      e.leapT = e.leapDur;
+      Sfx.roar();
+      shake = Math.max(shake, 4);
+    }
+    return;
+  }
+
+  /* rabo estendido: acerta e puxa a jogadora */
+  if (e.tailT > 0) {
+    e.tailT = Math.max(0, e.tailT - dt);
+    e.moving = false;
+    if (!e.tailHit && chimeraTailHits(e)) {
+      e.tailHit = true;
+      if (damagePlayer(hard ? 16 : 12, e.x, e.y)) {
+        player.pullT = 0.3;
+        player.pullX = e.x;
+        player.pullY = e.y;
+      }
+      shake = Math.max(shake, 5);
+    }
+    return;
+  }
+
+  /* preparando o golpe de rabo */
+  if (e.tailWind > 0) {
+    e.tailWind -= dt;
+    e.moving = false;
+    if (e.tailWind <= 0) {
+      e.tailDir = Math.atan2(player.y - (e.y - 10), player.x - e.x);
+      e.tailT = 0.26;
+      e.tailHit = false;
+      Sfx.growl();
+      shake = Math.max(shake, 3);
+    }
+    return;
+  }
+
   if (e.dash > 0) {
     e.dash = Math.max(0, e.dash - dt);
-    moveWithCollision(e, Math.cos(e.dashDir) * e.speed * 4.2 * dt,
-      Math.sin(e.dashDir) * e.speed * 4.2 * dt);
-    if (dist(e.x, e.y, player.x, player.y) < e.reach + 8 && e.touchCd <= 0 &&
+    if (hard) {
+      var track = Math.atan2(player.y - e.y, player.x - e.x);
+      e.dashDir += clamp(angDiff(e.dashDir, track), -2.6 * dt, 2.6 * dt);
+    }
+    moveWithCollision(e, Math.cos(e.dashDir) * e.speed * (hard ? 5.8 : 4.2) * dt,
+      Math.sin(e.dashDir) * e.speed * (hard ? 5.8 : 4.2) * dt);
+    if (dist(e.x, e.y, player.x, player.y) < e.reach + (hard ? 14 : 8) && e.touchCd <= 0 &&
       hasLineOfSight(e.x, e.y, player.x, player.y)) {
-      damagePlayer(e.dmg + 4, e.x, e.y);
-      e.touchCd = 1.1;
+      damagePlayer(e.dmg + (hard ? 6 : 4), e.x, e.y);
+      e.touchCd = hard ? 0.85 : 1.1;
     }
     return;
   }
@@ -904,43 +1217,62 @@ function updateChimera(e, dt) {
     e.atkWind -= dt;
     if (e.atkWind <= 0) {
       if (e.charging) {
-        e.dash = 0.42;
+        e.dash = hard ? 0.55 : 0.42;
         e.dashDir = e.aim;
         e.charging = false;
         Sfx.roar();
-        shake = Math.max(shake, 5);
-      } else if (dist(e.x, e.y, player.x, player.y) < e.reach + 13 &&
+        shake = Math.max(shake, hard ? 7 : 5);
+      } else if (dist(e.x, e.y, player.x, player.y) < e.reach + (hard ? 16 : 13) &&
         hasLineOfSight(e.x, e.y, player.x, player.y)) {
         damagePlayer(e.dmg, e.x, e.y);
       }
-      e.atkCd = 1.15;
+      e.atkCd = hard ? 0.85 : 1.15;
     }
     return;
   }
 
   if (d < e.reach + 4 && los) {
     if (e.atkCd <= 0) {
-      e.atkWind = 0.5;
+      e.atkWind = hard ? 0.34 : 0.5;
       Sfx.growl();
     }
     return;
   }
 
-  if (d > 95 && d < 225 && los && e.chargeCd <= 0 && e.atkCd <= 0) {
-    e.atkWind = 0.68;
-    e.atkCd = 3.2;
-    e.chargeCd = 5.4;
+  /* rabo: chicoteia na direção da jogadora e a puxa */
+  if (hard && d > 55 && d < 140 && los && e.tailCd <= 0 && e.atkCd <= 0) {
+    e.tailWind = 0.34;
+    e.atkCd = 1.2;
+    e.tailCd = 5.2;
+    Sfx.growl();
+    return;
+  }
+
+  /* salto: pula para cima da jogadora e causa dano na queda */
+  if (hard && d > 110 && d < 360 && los && e.leapCd <= 0 && e.atkCd <= 0) {
+    e.leapWind = 0.42;
+    e.atkCd = 1.6;
+    e.leapCd = 7.0;
+    Sfx.growl();
+    return;
+  }
+
+  if (d > (hard ? 55 : 95) && d < (hard ? 300 : 225) && los &&
+    e.chargeCd <= 0 && e.atkCd <= 0) {
+    e.atkWind = hard ? 0.4 : 0.68;
+    e.atkCd = hard ? 2.0 : 3.2;
+    e.chargeCd = hard ? 3.4 : 5.4;
     e.charging = true;
     Sfx.growl();
     return;
   }
 
   var ang = Math.atan2(player.y - e.y, player.x - e.x) +
-    Math.sin(e.walkT * 2.1 + e.seed) * 0.14;
-  var sp = e.speed * (d < 72 ? 0.62 : 1);
+    Math.sin(e.walkT * 2.1 + e.seed) * (hard ? 0.07 : 0.14);
+  var sp = e.speed * (d < (hard ? 80 : 72) ? (hard ? 0.78 : 0.62) : 1);
   moveWithCollision(e, Math.cos(ang) * sp * dt, Math.sin(ang) * sp * dt);
 
-  if (Math.random() < dt * 1.6 && d < 260) {
+  if (Math.random() < dt * (hard ? 2.4 : 1.6) && d < 260) {
     parts.push({
       x: e.x + rand(-8, 8), y: e.y - rand(4, 18),
       vx: rand(-6, 6), vy: rand(-14, -4),
@@ -959,16 +1291,33 @@ function spawnTicks(e) {
   Sfx.growl();
 }
 
+function spitterAcidGlob(e) {
+  /* cospe uma bolha que cai no chão e deixa uma poça corrosiva */
+  var spot = freeSpotNear(player.x + rand(-12, 12), player.y + rand(-10, 10), 12);
+  ebullets.push({
+    kind: 'glob', x: e.x, y: e.y - 2, sx: e.x, sy: e.y - 2,
+    tx: spot.x, ty: spot.y, t: 0, dur: 0.82, h: 0,
+    r: 5, life: 3, dmg: e.dmg
+  });
+  Sfx.spit();
+}
+
 function spitterSpit(e) {
   Sfx.spit();
-  var shots = e.hp < e.maxhp * 0.45 ? 3 : 2;
+  var hard = thaylaMode;
+  var low = e.hp < e.maxhp * 0.45;
+  var shots = hard ? (low ? 4 : 3) : (low ? 3 : 2);
   for (var i = 0; i < shots; i++) {
-    var a = e.aim + (i - (shots - 1) / 2) * 0.15;
+    var a = e.aim + (i - (shots - 1) / 2) * (hard ? 0.13 : 0.15);
     ebullets.push({
       x: e.x + Math.cos(a) * 11, y: e.y - 2 + Math.sin(a) * 11,
-      vx: Math.cos(a) * 168, vy: Math.sin(a) * 168,
+      vx: Math.cos(a) * (hard ? 188 : 168), vy: Math.sin(a) * (hard ? 188 : 168),
       r: 4.2, life: 2.6, dmg: e.dmg, kind: 'bile'
     });
+  }
+  if (hard) {
+    e.volley = (e.volley || 0) + 1;
+    if (e.volley % 2 === 0) spitterAcidGlob(e);
   }
 }
 
@@ -1130,6 +1479,13 @@ function updateEnemies(dt) {
     var e = room.enemies[i];
     if (e.dead) {
       e.deadT += dt;
+      if (e.fuseT > 0) {
+        e.fuseT -= dt;
+        if (e.fuseT <= 0 && !e.exploded) {
+          e.exploded = true;
+          bruteExplode(e);
+        }
+      }
       if (e.transformPending) {
         e.transformT -= dt;
         if (e.transformT <= 0) transformBrute(e);
@@ -1178,6 +1534,12 @@ function updateBullets(dt) {
         var e = room.enemies[j];
         if (e.dead) continue;
         if (dist(b.x, b.y, e.x, e.y) < e.hw + 3) {
+          if (b.dodged && b.dodged.indexOf(e) >= 0) continue;
+          if (thaylaMode && e.type === 'walker' && walkerDodgeBullet(e, b)) {
+            if (!b.dodged) b.dodged = [];
+            b.dodged.push(e);
+            continue;
+          }
           hurtEnemy(e, b.dmg, b.vx, b.vy);
           dead = true;
           break;
@@ -1194,6 +1556,20 @@ function updateBullets(dt) {
 function updateEbullets(dt) {
   for (var i = ebullets.length - 1; i >= 0; i--) {
     var b = ebullets[i];
+
+    if (b.kind === 'glob') {
+      b.t += dt;
+      var pr = clamp(b.t / b.dur, 0, 1);
+      b.x = b.sx + (b.tx - b.sx) * pr;
+      b.y = b.sy + (b.ty - b.sy) * pr;
+      b.h = Math.sin(Math.PI * pr) * 30;
+      if (pr >= 1) {
+        spawnAcidPool(b.tx, b.ty);
+        ebullets.splice(i, 1);
+      }
+      continue;
+    }
+
     b.x += b.vx * dt;
     b.y += b.vy * dt;
     b.life -= dt;
@@ -1670,6 +2046,7 @@ function saveGame() {
       v: 2, roomId: roomId, x: player.x, y: player.y, hp: player.hp,
       maxhp: player.maxhp,
       mounted: !!player.mounted,
+      thayla: !!thaylaMode,
       flags: flags, inv: inv, docs: docs, objective: objective, world: world,
       visitedRooms: visitedRooms
     };
@@ -1721,6 +2098,7 @@ function loadGame() {
 
     flags = data.flags || {};
     inv = data.inv || { ammo9: 12, shell: 0, herb: 0, weapon: 'gun', shotgun: false };
+    thaylaMode = !!data.thayla;
     docs = data.docs || {};
     visitedRooms = data.visitedRooms || {};
     pauseUI = null;
@@ -1757,7 +2135,10 @@ function startNewGame() {
   newGame();
 }
 
-function newGame() {
+function newGame(thayla) {
+  if (thayla !== undefined) nextRunThayla = !!thayla;
+  thaylaMode = nextRunThayla;
+  nextRunThayla = false;
   flags = {};
   world = {};
   docs = {};
@@ -1770,6 +2151,7 @@ function newGame() {
   player.dead = false;
   player.inv = 0;
   player.hurt = 0;
+  player.pullT = 0;
   setMounted(false, true);
   objective = LORE.objectives.start;
   state = 'play';
@@ -1786,6 +2168,7 @@ function retry() {
   player.hp = Math.max(Math.ceil(player.maxhp * 0.6), player.hp);
   player.inv = 1.6;
   player.hurt = 0;
+  player.pullT = 0;
   bullets.length = 0;
   ebullets.length = 0;
   if (roomId === 'terraco' && !flags.raul_done) {
@@ -1869,6 +2252,7 @@ function updatePlay(dt) {
     var dx = len > 0 ? mx : Math.cos(p.aim);
     var dy = len > 0 ? my : Math.sin(p.aim);
     var leaping = p.mounted;
+    p.pullT = 0;
     p.dodge = leaping ? 0.26 : 0.17;
     p.dodgeCd = leaping ? 1.15 : 0.8;
     p.dodgeX = dx;
@@ -1905,6 +2289,16 @@ function updatePlay(dt) {
           Sfx.hit();
         }
       }
+    }
+  } else if (p.pullT > 0) {
+    p.pullT = Math.max(0, p.pullT - dt);
+    if (dist(p.x, p.y, p.pullX, p.pullY) > 26) {
+      var pullA = Math.atan2(p.pullY - p.y, p.pullX - p.x);
+      p.moving = true;
+      p.walkT += dt * 1.3;
+      moveWithCollision(p, Math.cos(pullA) * 300 * dt, Math.sin(pullA) * 300 * dt);
+    } else {
+      p.pullT = 0;
     }
   } else if (len > 0) {
     p.moving = true;
@@ -1943,6 +2337,7 @@ function updatePlay(dt) {
   updateEnemies(dt);
   updateBullets(dt);
   updateEbullets(dt);
+  updateAcidPools(dt);
 
   /* itens automáticos */
   for (i = room.items.length - 1; i >= 0; i--) {
@@ -1999,6 +2394,7 @@ function update(dt) {
   }
 
   updateParticles(dt);
+  updateShockwaves(dt);
   updateRain(dt);
   updateCamera(dt);
   if (trans) updateTrans(dt);
@@ -2070,5 +2466,16 @@ window.__thayla = {
   getState: function () { return state; },
   setState: function (s) { state = s; },
   flags: function () { return flags; },
-  inv: function () { return inv; }
+  inv: function () { return inv; },
+  isThayla: function () { return !!thaylaMode; },
+  setThaylaMode: function (v) { thaylaMode = !!v; },
+  getAcidPools: function () { return acidPools; },
+  getShockwaves: function () { return shockwaves; },
+  spawnAcidPool: spawnAcidPool,
+  updateAcidPools: updateAcidPools,
+  updateBullets: updateBullets,
+  updateEbullets: updateEbullets,
+  hurtEnemy: hurtEnemy,
+  killEnemy: killEnemy,
+  E: function () { return room ? room.enemies : []; }
 };

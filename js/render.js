@@ -93,6 +93,7 @@ function drawScene(g) {
 
   drawBreakables(g);
   drawBlood(g);
+  drawAcidPools(g);
   drawDoorFrames(g);
   drawNotes(g);
   drawItems(g);
@@ -101,6 +102,7 @@ function drawScene(g) {
   drawPlayerLayer(g);
   drawBullets(g);
   drawParticles(g);
+  drawShockwaves(g);
   drawFloaters(g);
 
   g.restore();
@@ -133,6 +135,49 @@ function drawBlood(g) {
     g.globalAlpha = b.a;
     fillEllipse(g, b.x, b.y, b.r, b.r * 0.45, '#5a1010');
     fillEllipse(g, b.x + b.r * 0.3, b.y + 2, b.r * 0.5, b.r * 0.2, '#3d0a0a');
+    g.globalAlpha = 1;
+  }
+}
+
+function drawAcidPools(g) {
+  for (var i = 0; i < acidPools.length; i++) {
+    var P = acidPools[i];
+    var gr = clamp(P.grow || 1, 0, 1);
+    var fade = clamp(P.life / 1.2, 0, 1);
+    var r = P.r * (0.55 + gr * 0.45);
+    var pulse = 0.5 + 0.5 * Math.sin(tGlobal * 4 + P.seed);
+
+    g.globalAlpha = 0.32 * fade;
+    fillEllipse(g, P.x, P.y, r + 3.5, (r + 3.5) * 0.56, '#1d2a12');
+    g.globalAlpha = (0.5 + pulse * 0.18) * fade;
+    fillEllipse(g, P.x, P.y, r, r * 0.56, '#4f7a26');
+    g.globalAlpha = (0.42 + pulse * 0.22) * fade;
+    fillEllipse(g, P.x - r * 0.16, P.y - 1, r * 0.66, r * 0.34, '#8fd03a');
+    g.globalAlpha = (0.35 + pulse * 0.25) * fade;
+    fillEllipse(g, P.x + r * 0.22, P.y + 1.5, r * 0.3, r * 0.16, '#c8f06a');
+
+    for (var b = 0; b < 4; b++) {
+      var ang = P.seed + b * 1.7 + tGlobal * (0.5 + b * 0.13);
+      var br = r * (0.25 + 0.5 * ((b * 37) % 10) / 10);
+      var bx = P.x + Math.cos(ang) * br;
+      var by = P.y + Math.sin(ang) * br * 0.55;
+      g.globalAlpha = (0.3 + 0.3 * Math.sin(tGlobal * 6 + b)) * fade;
+      fillCircle(g, bx, by, 1.3 + 0.6 * Math.sin(tGlobal * 5 + b), '#d8ff90');
+    }
+    g.globalAlpha = 1;
+  }
+}
+
+function drawShockwaves(g) {
+  for (var i = 0; i < shockwaves.length; i++) {
+    var w = shockwaves[i];
+    var a = clamp(w.life / w.maxLife, 0, 1);
+    g.globalAlpha = a * 0.35;
+    fillCircle(g, w.x, w.y, w.r, w.c || '#c04a3a');
+    g.globalAlpha = a * 0.85;
+    g.strokeStyle = w.c || '#e07a5a';
+    g.lineWidth = 2.2 * a + 0.6;
+    g.beginPath(); g.arc(w.x, w.y, w.r, 0, TAU); g.stroke();
     g.globalAlpha = 1;
   }
 }
@@ -261,6 +306,76 @@ function drawMountCat(g) {
   }
 }
 
+function drawChimeraLeapMarker(g, e, t) {
+  if (e.type !== 'chimera' || e.leapT <= 0) return;
+  var prog = 1 - e.leapT / e.leapDur;
+  g.globalAlpha = 0.45 + 0.3 * Math.sin(t * 22);
+  g.strokeStyle = '#e07a5a';
+  g.lineWidth = 1.6;
+  g.beginPath(); g.arc(e.leapTX, e.leapTY, 56, 0, TAU); g.stroke();
+  g.globalAlpha = 0.2 + 0.18 * Math.sin(t * 22);
+  g.fillStyle = '#a03a2a';
+  g.beginPath(); g.arc(e.leapTX, e.leapTY, 56 * clamp(prog, 0, 1), 0, TAU); g.fill();
+  g.globalAlpha = 1;
+}
+
+function drawChimeraTailStrike(g, e, t) {
+  if (e.tailT <= 0) return;
+  var ox = e.x, oy = e.y - 10;
+  var a = e.tailDir;
+  var len = 150;
+  var nx = -Math.sin(a), ny = Math.cos(a);
+  var whip = Math.sin(t * 34) * 6;
+  var mx = ox + Math.cos(a) * len * 0.55 + nx * whip;
+  var my = oy + Math.sin(a) * len * 0.55 + ny * whip;
+  var tx = ox + Math.cos(a) * len + nx * whip * 0.5;
+  var ty = oy + Math.sin(a) * len + ny * whip * 0.5;
+
+  g.lineCap = 'round';
+  g.strokeStyle = 'rgba(140,40,55,0.25)';
+  g.lineWidth = 10;
+  g.beginPath(); g.moveTo(ox, oy); g.quadraticCurveTo(mx, my, tx, ty); g.stroke();
+  g.strokeStyle = '#0b080b'; g.lineWidth = 6;
+  g.beginPath(); g.moveTo(ox, oy); g.quadraticCurveTo(mx, my, tx, ty); g.stroke();
+  g.strokeStyle = '#4c1320'; g.lineWidth = 4;
+  g.beginPath(); g.moveTo(ox, oy); g.quadraticCurveTo(mx, my, tx, ty); g.stroke();
+  g.strokeStyle = '#892638'; g.lineWidth = 2.2;
+  g.beginPath(); g.moveTo(ox, oy); g.quadraticCurveTo(mx, my, tx, ty); g.stroke();
+
+  g.fillStyle = '#c9b89f';
+  for (var i = 1; i <= 4; i++) {
+    var p = i / 5;
+    var sx = ox + (mx - ox) * p * 1.2;
+    var sy = oy + (my - oy) * p * 1.2;
+    g.beginPath();
+    g.moveTo(sx - nx * 1.2, sy - ny * 1.2);
+    g.lineTo(sx + nx * 5.5 + Math.cos(a) * 1.5, sy + ny * 5.5 + Math.sin(a) * 1.5);
+    g.lineTo(sx + nx * 1.2, sy + ny * 1.2);
+    g.closePath();
+    g.fill();
+  }
+
+  g.fillStyle = '#d4c3a9';
+  g.beginPath();
+  g.moveTo(tx, ty);
+  g.lineTo(tx + Math.cos(a + 0.95) * 13, ty + Math.sin(a + 0.95) * 13);
+  g.lineTo(tx + Math.cos(a - 0.2) * 9, ty + Math.sin(a - 0.2) * 9);
+  g.closePath();
+  g.fill();
+  g.strokeStyle = '#0b080b'; g.lineWidth = 1; g.stroke();
+}
+
+function drawBruteFuse(g, e) {
+  var k = 1 - clamp(e.fuseT / (e.fuseMax || 0.55), 0, 1);
+  var pulse = 0.5 + 0.5 * Math.sin(tGlobal * 38);
+  g.globalAlpha = 0.22 + pulse * 0.32;
+  fillCircle(g, e.x, e.y - 4, 12 + k * 12, '#ff5a4a');
+  g.globalAlpha = 0.45 + pulse * 0.45;
+  g.strokeStyle = '#ffb08a'; g.lineWidth = 1.6;
+  g.beginPath(); g.arc(e.x, e.y - 2, 18 + k * 54, 0, TAU); g.stroke();
+  g.globalAlpha = 1;
+}
+
 function drawEnemies(g) {
   if (!room.enemies) return;
   for (var i = 0; i < room.enemies.length; i++) {
@@ -268,6 +383,7 @@ function drawEnemies(g) {
     if (e.dead) {
       if (e.transformPending) {
         Art.drawBrute(g, e, tGlobal);
+        if (e.fuseT > 0) drawBruteFuse(g, e);
         continue;
       }
       if (e.type === 'raul' && e.kneeling) {
@@ -284,8 +400,22 @@ function drawEnemies(g) {
     else if (e.type === 'spitter') Art.drawSpitter(g, e, tGlobal);
     else if (e.type === 'queen') Art.drawQueen(g, e, tGlobal);
     else if (e.type === 'brute') Art.drawBrute(g, e, tGlobal);
-    else if (e.type === 'chimera') Art.drawChimera(g, e, tGlobal);
+    else if (e.type === 'chimera') {
+      drawChimeraLeapMarker(g, e, tGlobal);
+      Art.drawChimera(g, e, tGlobal);
+      drawChimeraTailStrike(g, e, tGlobal);
+    }
     else if (e.type === 'raul') Art.drawRaul(g, e, tGlobal, false);
+
+    /* rastro da esquiva do zumbi rápido */
+    if (e.type === 'walker' && e.dodgeT > 0) {
+      var dk = e.dodgeT / 0.2;
+      g.globalAlpha = 0.28 * dk;
+      fillEllipse(g, e.x - Math.cos(e.dodgeDir) * 9, e.y - 5, e.hw + 2.5, e.hh + 4, '#9aa49a');
+      g.globalAlpha = 0.16 * dk;
+      fillEllipse(g, e.x - Math.cos(e.dodgeDir) * 17, e.y - 5, e.hw + 1.5, e.hh + 3, '#7a847a');
+      g.globalAlpha = 1;
+    }
 
     /* telegrafia de ataque */
     if (e.atkWind > 0 || e.wind > 0) {
@@ -297,13 +427,23 @@ function drawEnemies(g) {
       g.globalAlpha = 1;
     }
 
+    /* aviso do golpe de rabo */
+    if (e.type === 'chimera' && e.tailWind > 0) {
+      g.globalAlpha = 0.2 + 0.2 * Math.sin(tGlobal * 30);
+      g.strokeStyle = '#ff6a5a'; g.lineWidth = 2;
+      g.beginPath(); g.moveTo(e.x, e.y - 10);
+      g.lineTo(e.x + Math.cos(e.aim) * 100, e.y - 10 + Math.sin(e.aim) * 100);
+      g.stroke();
+      g.globalAlpha = 1;
+    }
+
     /* barra de vida de chefe */
     if (e.type === 'queen' || e.type === 'raul' || e.type === 'brute' || e.type === 'chimera') {
       var bossChimera = e.type === 'chimera';
       if (e.hp < e.maxhp || (bossChimera && e.awake)) {
         var bw = bossChimera ? 96 : 56;
         var bx = e.x - bw / 2;
-        var by = e.y - e.hh - (bossChimera ? 38 : 18);
+        var by = e.y - (e.airOff || 0) - e.hh - (bossChimera ? 38 : 18);
         fillRect(g, bx - 1, by - 1, bw + 2, 5, 'rgba(0,0,0,0.7)');
         fillRect(g, bx, by, bw * clamp(e.hp / e.maxhp, 0, 1), 3, '#b03a3a');
         fillRect(g, bx, by, bw * clamp(e.hp / e.maxhp, 0, 1), 1, '#e06a5a');
@@ -336,6 +476,17 @@ function drawBullets(g) {
   }
   for (var j = 0; j < ebullets.length; j++) {
     var e = ebullets[j];
+    if (e.kind === 'glob') {
+      var h = e.h || 0;
+      g.globalAlpha = 0.3;
+      fillEllipse(g, e.x, e.y + 1, 5 - h * 0.04, 2.1, '#0b1206');
+      g.globalAlpha = 0.42;
+      fillCircle(g, e.x, e.y - h, e.r + 3, '#a8e04a');
+      g.globalAlpha = 1;
+      fillCircle(g, e.x, e.y - h, e.r, '#d8f06a');
+      fillCircle(g, e.x - 1.2, e.y - h - 1.2, e.r * 0.45, '#f4ffc0');
+      continue;
+    }
     var bile = e.kind === 'bile';
     g.globalAlpha = 0.35;
     fillCircle(g, e.x, e.y, e.r + 2.5, bile ? '#d8f060' : '#7fe08a');

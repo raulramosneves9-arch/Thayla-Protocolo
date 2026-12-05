@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>THAYLA — Prévia do MODO THAYLA</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <canvas id="game"></canvas>
+  <div id="boot">CLIQUE PARA INICIAR O ÁUDIO</div>
+  <div id="rotate-screen" role="status" aria-live="polite">
+    <div class="rotate-card">
+      <span class="rotate-phone-icon" aria-hidden="true"></span>
+      <strong>VIRE O CELULAR</strong>
+      <span>Este jogo foi feito para jogar com a tela na horizontal.</span>
+    </div>
+  </div>
+  <div id="touch-controls" aria-label="Controles do jogo">
+    <div id="move-stick" class="touch-stick" aria-label="Mover personagem">
+      <span class="touch-stick-knob"></span>
+    </div>
+    <div class="touch-actions">
+      <button type="button" data-touch-key="KeyE">USAR</button>
+      <button type="button" data-touch-key="Space">ESQUIVA</button>
+      <button type="button" data-touch-key="KeyF">FACA</button>
+      <button type="button" data-touch-key="KeyI">BOLSA</button>
+      <button type="button" data-touch-key="KeyM">MAPA</button>
+      <button type="button" data-touch-key="KeyR">MONTAR</button>
+      <button type="button" data-touch-key="KeyH">ERVA</button>
+      <button type="button" data-touch-key="KeyQ">ARMA</button>
+    </div>
+  </div>
+  <div id="mobile-tutorial">
+    <div class="tutorial-card" role="dialog" aria-labelledby="tutorial-title">
+      <p class="tutorial-eyebrow">CONTROLES PARA CELULAR</p>
+      <h1 id="tutorial-title">Como jogar</h1>
+      <p><b>Analógico esquerdo</b> — mover a personagem.</p>
+      <p><b>Toque e arraste no cenário</b> — mirar e atirar.</p>
+      <p><b>Botões à direita</b> — usar, esquivar, faca e itens.</p>
+      <p><b>Botão MAPA</b> — consultar a posição e as áreas descobertas.</p>
+      <p><b>Diálogos e cartas</b> — toque na tela para avançar ou fechar.</p>
+      <button id="tutorial-dismiss" type="button">ENTENDI</button>
+    </div>
+  </div>
+
+  <div id="preview-ui" style="position:fixed;left:50%;bottom:12px;transform:translateX(-50%);z-index:40;display:flex;align-items:center;gap:8px;font:11px/1 monospace;letter-spacing:.08em;color:#9fb6c6;pointer-events:none">
+    <span id="preview-scenes" style="display:flex;gap:4px;pointer-events:auto">
+      <button type="button" data-scene="quimera" style="background:rgba(5,9,14,.78);color:#9fb6c6;border:1px solid rgba(120,150,175,.28);padding:7px 8px;font:11px/1 monospace;letter-spacing:.06em;cursor:pointer">QUIMERA</button>
+      <button type="button" data-scene="zumbi" style="background:rgba(5,9,14,.78);color:#9fb6c6;border:1px solid rgba(120,150,175,.28);padding:7px 8px;font:11px/1 monospace;letter-spacing:.06em;cursor:pointer">ZUMBI</button>
+      <button type="button" data-scene="cuspidor" style="background:rgba(5,9,14,.78);color:#9fb6c6;border:1px solid rgba(120,150,175,.28);padding:7px 8px;font:11px/1 monospace;letter-spacing:.06em;cursor:pointer">CUSPIDOR</button>
+      <button type="button" data-scene="mutante" style="background:rgba(5,9,14,.78);color:#9fb6c6;border:1px solid rgba(120,150,175,.28);padding:7px 8px;font:11px/1 monospace;letter-spacing:.06em;cursor:pointer">MUTANTE</button>
+    </span>
+    <span id="preview-tag" style="background:rgba(5,9,14,.78);padding:7px 10px;border:1px solid rgba(120,150,175,.35);white-space:nowrap">PRÉVIA · MODO THAYLA</span>
+    <span id="preview-hint" style="background:rgba(5,9,14,.6);padding:7px 10px;border:1px solid rgba(120,150,175,.22);color:#7f96a6;white-space:nowrap">rabo puxa · salto em área</span>
+    <button id="preview-restart" type="button" style="pointer-events:auto;background:rgba(5,9,14,.78);color:#d8c79a;border:1px solid rgba(216,176,96,.45);padding:7px 10px;font:11px/1 monospace;letter-spacing:.08em;cursor:pointer">REINICIAR LUTA</button>
+  </div>
+
+  <script src="js/engine.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/lore.js"></script>
+  <script src="js/rooms.js"></script>
+  <script src="js/world.js"></script>
+  <script src="js/endings.js"></script>
+  <script src="js/render.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/game.js"></script>
+  <script>
+    (function () {
+      var params = new URLSearchParams(location.search);
+      var cena = params.get('cena') || params.get('bicho') || 'quimera';
+      var normal = params.get('modo') === 'normal';
+
+      var SCENES = {
+        quimera: {
+          room: 'delegacia', spawn: { x: 600, y: 300 }, type: 'chimera',
+          label: 'QUIMERA', hint: 'rabo puxa · salto em área'
+        },
+        zumbi: {
+          room: 'praca', spawn: { x: 610, y: 300 }, type: 'walker',
+          label: 'ZUMBI RÁPIDO', hint: 'muito mais rápido · desvia de 2 balas'
+        },
+        cuspidor: {
+          room: 'praca', spawn: { x: 830, y: 470 }, type: 'spitter',
+          label: 'CUSPIDOR', hint: 'bile · poça de ácido'
+        },
+        mutante: {
+          room: 'praca', spawn: { x: 680, y: 470 }, type: 'brute',
+          label: 'MUTANTE', hint: 'explode ao morrer · revive'
+        }
+      };
+      var sceneKey = SCENES[cena] ? cena : 'quimera';
+      var scene = SCENES[sceneKey];
+
+      function markScene() {
+        var btns = document.querySelectorAll('#preview-scenes button');
+        for (var i = 0; i < btns.length; i++) {
+          var on = btns[i].getAttribute('data-scene') === sceneKey;
+          btns[i].style.color = on ? '#d8c79a' : '#9fb6c6';
+          btns[i].style.borderColor = on ? 'rgba(216,176,96,.55)' : 'rgba(120,150,175,.28)';
+        }
+      }
+
+      function setTag(label, hint) {
+        var tag = document.getElementById('preview-tag');
+        if (tag) tag.textContent = 'PRÉVIA · ' + (normal ? 'MODO NORMAL' : 'MODO THAYLA') + ' · ' + label;
+        var el = document.getElementById('preview-hint');
+        if (el) {
+          el.textContent = hint;
+          el.style.display = normal ? 'none' : '';
+        }
+      }
+
+      function startFight() {
+        var g = window.__thayla;
+        if (!g) return;
+        g.newGame(!normal);
+
+        var f = g.flags();
+        f.seen_delegacia = true;
+        /* esconde a seta-guia nesta prévia para o foco ficar na criatura */
+        f.raul_done = true;
+
+        var inv = g.inv();
+        inv.ammo9 = 90;
+        inv.shell = 16;
+        inv.herb = 3;
+
+        g.loadRoom(scene.room, scene.spawn);
+        g.setState('play');
+        setObjective('PRÉVIA · ' + (normal ? 'MODO NORMAL' : 'MODO THAYLA') + ' · ' + scene.label);
+
+        var room = g.getRoom();
+        var e = null;
+        for (var i = 0; i < room.enemies.length; i++) {
+          if (room.enemies[i].type === scene.type) { e = room.enemies[i]; break; }
+        }
+        if (e) {
+          e.awake = true;
+          if (e.type === 'brute') {
+            e.mutateChance = 1;
+            e.roarT = 0;
+          } else if (e.type === 'spitter') {
+            e.acidCd = 0.9;
+          } else if (e.type === 'chimera') {
+            e.roarT = 0;
+          }
+        }
+
+        setTag(scene.label, scene.hint);
+        markScene();
+      }
+
+      window.addEventListener('load', function () {
+        setTimeout(function () {
+          if (cena !== 'menu') startFight();
+          else { setTag('MENU', ''); markScene(); }
+        }, 300);
+      });
+
+      var btn = document.getElementById('preview-restart');
+      if (btn) btn.addEventListener('click', startFight);
+
+      var sceneBtns = document.querySelectorAll('#preview-scenes button');
+      for (var i = 0; i < sceneBtns.length; i++) {
+        sceneBtns[i].addEventListener('click', function () {
+          var key = this.getAttribute('data-scene');
+          if (SCENES[key]) {
+            sceneKey = key;
+            scene = SCENES[key];
+            startFight();
+          }
+        });
+      }
+    })();
+  </script>
+</body>
+</html>

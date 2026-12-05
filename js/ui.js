@@ -275,8 +275,8 @@ function updateDoc(dt) {
     return;
   }
   if (Input.mouse.clicked && docCloseRect &&
-      Input.mouse.x >= docCloseRect.x && Input.mouse.x <= docCloseRect.x + docCloseRect.w &&
-      Input.mouse.y >= docCloseRect.y && Input.mouse.y <= docCloseRect.y + docCloseRect.h) {
+    Input.mouse.x >= docCloseRect.x && Input.mouse.x <= docCloseRect.x + docCloseRect.w &&
+    Input.mouse.y >= docCloseRect.y && Input.mouse.y <= docCloseRect.y + docCloseRect.h) {
     state = doc.from;
     doc = null;
     Sfx.ui();
@@ -377,8 +377,8 @@ function updateInv(dt) {
   if (Input.hit('KeyH')) { useHerb(); return; }
   if (Input.mouse.clicked) {
     if (invCloseRect &&
-        Input.mouse.x >= invCloseRect.x && Input.mouse.x <= invCloseRect.x + invCloseRect.w &&
-        Input.mouse.y >= invCloseRect.y && Input.mouse.y <= invCloseRect.y + invCloseRect.h) {
+      Input.mouse.x >= invCloseRect.x && Input.mouse.x <= invCloseRect.x + invCloseRect.w &&
+      Input.mouse.y >= invCloseRect.y && Input.mouse.y <= invCloseRect.y + invCloseRect.h) {
       state = 'play';
       Sfx.ui();
       return;
@@ -386,12 +386,12 @@ function updateInv(dt) {
     for (var i = 0; i < invRects.length; i++) {
       var r = invRects[i];
       if (Input.mouse.x >= r.x && Input.mouse.x <= r.x + r.w &&
-          Input.mouse.y >= r.y && Input.mouse.y <= r.y + r.h) {
+        Input.mouse.y >= r.y && Input.mouse.y <= r.y + r.h) {
         if (r.doc) { openDoc(r.doc, 'inv'); return; }
       }
     }
     if (Input.mouse.x < invPanel.x || Input.mouse.x > invPanel.x + invPanel.w ||
-        Input.mouse.y < invPanel.y || Input.mouse.y > invPanel.y + invPanel.h) {
+      Input.mouse.y < invPanel.y || Input.mouse.y > invPanel.y + invPanel.h) {
       state = 'play';
       Sfx.ui();
     }
@@ -473,7 +473,7 @@ function drawInventory(g) {
     var info = LORE.docs[id];
     if (!info) continue;
     var hover = Input.mouse.x >= dx - 4 && Input.mouse.x <= x + w - 12 &&
-                Input.mouse.y >= dy - 8 && Input.mouse.y <= dy + 4;
+      Input.mouse.y >= dy - 8 && Input.mouse.y <= dy + 4;
     if (hover) {
       g.fillStyle = 'rgba(120,160,200,0.12)';
       g.fillRect(dx - 4, dy - 8, x + w - dx - 8, 13);
@@ -497,28 +497,34 @@ function drawInventory(g) {
 /* Layout fixo: superfície no topo, subsolo embaixo e ala Umbrella à direita.
    Manter os nós aqui evita que o desenho e as rotas saiam de sincronia. */
 var MAP_NODES = {
-  rua:         { x: 0.30, y: 0.44, label: 'RUA XV', side: 'below' },
-  delegacia:   { x: 0.30, y: 0.22, label: 'DELEGACIA', side: 'right' },
-  arquivo:     { x: 0.30, y: 0.05, label: 'ARQUIVO', side: 'right' },
-  hospital:    { x: 0.08, y: 0.22, label: 'HOSPITAL', side: 'above' },
-  farmacia:    { x: 0.52, y: 0.22, label: 'FARMÁCIA', side: 'left' },
-  praca:       { x: 0.52, y: 0.44, label: 'PRAÇA', side: 'below' },
-  beco:        { x: 0.74, y: 0.44, label: 'BECO', side: 'right' },
-  galpao:      { x: 0.74, y: 0.66, label: 'DEPÓSITO', side: 'left' },
-  tunel:       { x: 0.08, y: 0.80, label: 'TÚNEL M-4', side: 'right' },
-  esgoto:      { x: 0.42, y: 0.92, label: 'ESGOTO', side: 'left' },
-  estacao:     { x: 0.60, y: 0.80, label: 'ESTAÇÃO', side: 'below' },
+  rua: { x: 0.30, y: 0.44, label: 'RUA XV', side: 'below' },
+  delegacia: { x: 0.30, y: 0.22, label: 'DELEGACIA', side: 'right' },
+  arquivo: { x: 0.30, y: 0.05, label: 'ARQUIVO', side: 'right' },
+  hospital: { x: 0.08, y: 0.22, label: 'HOSPITAL', side: 'above' },
+  farmacia: { x: 0.52, y: 0.22, label: 'FARMÁCIA', side: 'left' },
+  praca: { x: 0.52, y: 0.44, label: 'PRAÇA', side: 'below' },
+  beco: { x: 0.74, y: 0.44, label: 'BECO', side: 'right' },
+  galpao: { x: 0.74, y: 0.66, label: 'DEPÓSITO', side: 'left' },
+  tunel: { x: 0.08, y: 0.80, label: 'TÚNEL M-4', side: 'right' },
+  esgoto: { x: 0.42, y: 0.92, label: 'ESGOTO', side: 'left' },
+  estacao: { x: 0.60, y: 0.80, label: 'ESTAÇÃO', side: 'below' },
   laboratorio: { x: 0.84, y: 0.80, label: 'LABORATÓRIO', side: 'below' },
-  terraco:     { x: 0.84, y: 0.60, label: 'TERRAÇO', side: 'right' }
+  terraco: { x: 0.84, y: 0.60, label: 'TERRAÇO', side: 'right' }
 };
 
 var MAP_ZONES = [
-  { x: 0, y: 0.02, w: 0.79, h: 0.52, fill: 'rgba(95,145,170,0.05)',
-    label: 'SUPERFÍCIE', tx: 0.01, ty: 0.085, align: 'left' },
-  { x: 0, y: 0.58, w: 0.99, h: 0.40, fill: 'rgba(70,105,130,0.075)',
-    label: 'SUBSOLO', tx: 0.01, ty: 0.64, align: 'left' },
-  { x: 0.80, y: 0.47, w: 0.20, h: 0.51, fill: 'rgba(190,95,65,0.06)',
-    label: 'UMBRELLA', tx: 0.985, ty: 0.525, align: 'right' }
+  {
+    x: 0, y: 0.02, w: 0.79, h: 0.52, fill: 'rgba(95,145,170,0.05)',
+    label: 'SUPERFÍCIE', tx: 0.01, ty: 0.085, align: 'left'
+  },
+  {
+    x: 0, y: 0.58, w: 0.99, h: 0.40, fill: 'rgba(70,105,130,0.075)',
+    label: 'SUBSOLO', tx: 0.01, ty: 0.64, align: 'left'
+  },
+  {
+    x: 0.80, y: 0.47, w: 0.20, h: 0.51, fill: 'rgba(190,95,65,0.06)',
+    label: 'UMBRELLA', tx: 0.985, ty: 0.525, align: 'right'
+  }
 ];
 
 /* Atalhos desenhados como curva pontilhada para não sumirem atrás da Praça. */
@@ -593,7 +599,7 @@ function updateMap(dt) {
   for (var i = 0; i < mapNodeRects.length; i++) {
     var r = mapNodeRects[i];
     if (Input.mouse.x >= r.x - 8 && Input.mouse.x <= r.x + r.w + 8 &&
-        Input.mouse.y >= r.y - 8 && Input.mouse.y <= r.y + r.h + 8) {
+      Input.mouse.y >= r.y - 8 && Input.mouse.y <= r.y + r.h + 8) {
       hover = r.id;
       break;
     }
@@ -602,8 +608,8 @@ function updateMap(dt) {
 
   if (!Input.mouse.clicked) return;
   if (mapCloseRect &&
-      Input.mouse.x >= mapCloseRect.x && Input.mouse.x <= mapCloseRect.x + mapCloseRect.w &&
-      Input.mouse.y >= mapCloseRect.y && Input.mouse.y <= mapCloseRect.y + mapCloseRect.h) {
+    Input.mouse.x >= mapCloseRect.x && Input.mouse.x <= mapCloseRect.x + mapCloseRect.w &&
+    Input.mouse.y >= mapCloseRect.y && Input.mouse.y <= mapCloseRect.y + mapCloseRect.h) {
     state = 'play';
     Sfx.ui();
     return;
@@ -828,7 +834,7 @@ function updateKeypad(dt) {
     for (var r = 0; r < rects.length; r++) {
       var b = rects[r];
       if (Input.mouse.x >= b.x && Input.mouse.x <= b.x + b.w &&
-          Input.mouse.y >= b.y && Input.mouse.y <= b.y + b.h) {
+        Input.mouse.y >= b.y && Input.mouse.y <= b.y + b.h) {
         if (b.label === 'C') keypadUI.code = '';
         else if (b.label === 'OK') { keypadConfirm(); return; }
         else if (keypadUI.code.length < 3) keypadUI.code += b.label;
@@ -874,7 +880,7 @@ function drawKeypad(g) {
   for (var i = 0; i < rects.length; i++) {
     var b = rects[i];
     var hover = Input.mouse.x >= b.x && Input.mouse.x <= b.x + b.w &&
-                Input.mouse.y >= b.y && Input.mouse.y <= b.y + b.h;
+      Input.mouse.y >= b.y && Input.mouse.y <= b.y + b.h;
     fillRect(g, b.x, b.y, b.w, b.h, hover ? '#2a3a48' : '#16212b');
     g.strokeStyle = 'rgba(120,150,175,0.35)';
     g.strokeRect(b.x + 0.5, b.y + 0.5, b.w - 1, b.h - 1);
@@ -888,8 +894,12 @@ function drawKeypad(g) {
    ESCOLHA FINAL
    ========================================================= */
 
-function showChoice(options) {
-  choiceUI = { options: options, index: 0 };
+function showChoice(options, title, message) {
+  choiceUI = {
+    options: options, index: 0,
+    title: title || 'A DECISÃO É SUA',
+    message: message || ''
+  };
   choiceRects = [];
   state = 'choice';
 }
@@ -908,7 +918,7 @@ function updateChoice(dt) {
     for (var i = 0; i < choiceRects.length; i++) {
       var r = choiceRects[i];
       if (Input.mouse.x >= r.x && Input.mouse.x <= r.x + r.w &&
-          Input.mouse.y >= r.y && Input.mouse.y <= r.y + r.h) {
+        Input.mouse.y >= r.y && Input.mouse.y <= r.y + r.h) {
         if (!r.opt.disabled) { choiceUI = null; r.opt.action(); }
         else Sfx.locked();
         return;
@@ -922,16 +932,23 @@ function drawChoice(g) {
   g.fillStyle = 'rgba(2,4,8,0.6)';
   g.fillRect(0, 0, VIEW_W, VIEW_H);
 
-  var x = 108, y = 78, w = 264, h = 122;
+  var x = 108, y = 78, w = 264;
+  var msgLines = choiceUI.message ? wrapLines(g, choiceUI.message, w - 36, 6.2) : [];
+  var extra = msgLines.length ? msgLines.length * 10 + 8 : 0;
+  var h = 122 + extra;
   panelBox(g, x, y, w, h, 0.95);
-  text(g, 'A DECISÃO É SUA', x + w / 2, y + 20, 8, '#dce8f2', 'center', true);
+  text(g, choiceUI.title, x + w / 2, y + 20, 8, '#dce8f2', 'center', true);
   g.fillStyle = 'rgba(120,150,175,0.35)';
   g.fillRect(x + 16, y + 26, w - 32, 1);
+
+  for (var m = 0; m < msgLines.length; m++) {
+    text(g, msgLines[m], x + w / 2, y + 41 + m * 10, 6.2, '#c6d6e2', 'center');
+  }
 
   choiceRects = [];
   for (var i = 0; i < choiceUI.options.length; i++) {
     var o = choiceUI.options[i];
-    var oy = y + 42 + i * 24;
+    var oy = y + 42 + extra + i * 24;
     var sel = choiceUI.index === i;
     if (sel) {
       g.fillStyle = 'rgba(120,160,200,0.14)';
@@ -1028,7 +1045,7 @@ function registerLetter(id) {
   var done = lettersDone();
   var repeated = !!done[id];
   done[id] = true;
-  try { localStorage.setItem(LETTER_KEY, JSON.stringify(done)); } catch (e) {}
+  try { localStorage.setItem(LETTER_KEY, JSON.stringify(done)); } catch (e) { }
   var count = 0;
   for (var k in done) {
     if (Object.prototype.hasOwnProperty.call(done, k)) count++;
@@ -1168,12 +1185,23 @@ function titleOptions() {
   var opts = [{ label: 'NOVO JOGO', action: 'new' }];
   if (tutorialSupported()) opts.push({ label: 'TUTORIAL (PC)', action: 'tutorial' });
   if (saveExists) opts.push({ label: 'CONTINUAR', action: 'continue' });
+  opts.push({ label: 'MODO THAYLA', action: 'thayla' });
   return opts;
 }
 
 function titleChoose(action) {
   if (action === 'continue') loadGame();
   else if (action === 'tutorial') beginTutorial('menu');
+  else if (action === 'thayla') {
+    showChoice([
+      {
+        label: 'SIM, CONTINUAR',
+        action: function () { nextRunThayla = true; startNewGame(); }
+      },
+      { label: 'NÃO, VOLTAR', action: function () { backToTitle(); } }
+    ], 'MODO THAYLA',
+      'Tem certeza que quer continuar? Esse modo é para pessoas com o Nivel De Gameplay da Thayla, vulgo melhor jogadora de todas!! Vai por mim, não é um modo para qualquer um.');
+  }
   else startNewGame();
 }
 
@@ -1195,7 +1223,7 @@ function updateTitle(dt) {
     for (var m = 0; m < n; m++) {
       var yy = 166 + m * 18;
       if (Math.abs(Input.mouse.x - VIEW_W / 2) < 82 &&
-          Input.mouse.y > yy - 11 && Input.mouse.y < yy + 5) {
+        Input.mouse.y > yy - 11 && Input.mouse.y < yy + 5) {
         titleMenu = m;
         titleChoose(opts[m].action);
         return;
@@ -1623,7 +1651,7 @@ function tutorialSupported() {
     if (typeof window !== 'undefined' && window.matchMedia) {
       return window.matchMedia('(pointer: fine)').matches;
     }
-  } catch (e) {}
+  } catch (e) { }
   return true;
 }
 
@@ -1646,7 +1674,7 @@ function beginTutorial(mode) {
 }
 
 function finishTutorial(skipped) {
-  try { localStorage.setItem('thayla_tut_done', '1'); } catch (e) {}
+  try { localStorage.setItem('thayla_tut_done', '1'); } catch (e) { }
 
   if (tut.mode === 'new') {
     newGame();
@@ -1826,11 +1854,11 @@ function updatePause() {
   for (var i = 0; i < pauseRects.length; i++) {
     var r = pauseRects[i];
     if (Input.mouse.x < r.x || Input.mouse.x > r.x + r.w ||
-        Input.mouse.y < r.y || Input.mouse.y > r.y + r.h) continue;
+      Input.mouse.y < r.y || Input.mouse.y > r.y + r.h) continue;
 
     pauseUI.index = r.index;
     if (r.index === 1 && r.slider &&
-        Input.mouse.x >= r.slider.x && Input.mouse.x <= r.slider.x + r.slider.w) {
+      Input.mouse.x >= r.slider.x && Input.mouse.x <= r.slider.x + r.slider.w) {
       adjustPauseVolume(((Input.mouse.x - r.slider.x) / r.slider.w) - Sfx.getVolume());
     } else activatePauseOption(r.index);
     return;

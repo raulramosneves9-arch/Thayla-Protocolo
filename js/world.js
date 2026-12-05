@@ -1445,6 +1445,8 @@ var Art = (function () {
     var eye = hurt ? '#ffd0b0' : '#ff4a36';
 
     var x = e.x, y = e.y;
+    var air = e.airOff || 0;
+    y -= air;
     var face = Math.cos(e.aim) >= 0 ? 1 : -1;
     var wt = e.walkT * 3.8 + e.seed;
     var breathe = Math.sin(t * 2.5 + e.seed) * 0.9;
@@ -1455,9 +1457,10 @@ var Art = (function () {
     var dashing = e.dash > 0;
     var roar = e.roarT > 0;
     var lean = charging || dashing ? 2.6 : 0;
-    var crouch = charging ? 2.2 : 0;
+    var crouch = (charging ? 2.2 : 0) + (e.leapWind > 0 ? 2.6 : 0);
 
-    drawShadow(g, x, y + 9, 23, 6.4, 0.5);
+    drawShadow(g, x, e.y + 9, 23 * (1 - clamp(air / 160, 0, 0.5)),
+      6.4 * (1 - clamp(air / 160, 0, 0.45)), 0.5 - clamp(air / 400, 0, 0.25));
 
     /* ---------- cauda com foice ---------- */
     var tx0 = x - face * 8, ty0 = y - 13 + breathe;
