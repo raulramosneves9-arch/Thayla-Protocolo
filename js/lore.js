@@ -380,8 +380,9 @@ window.LORE = {
         'O inquérito tem quatro mil páginas. A primeira linha é minha: "o suspeito se entregou".'
       ],
       letter: [
-        'Olha só, meus parabéns!',
-        'Final BOM completado, olha só, meus parabéns! E que bonito que me salvar, foi atrás da cura, mesmo não sabendo que seria fácil, logo, que os outros finais são mais acessíveis kkkkk, obrigado por me salvar... Meu Bem 💙'
+        'Final BOM completado, olha só, meus parabéns!',
+        'E foi muito bonito me salvar: foi atrás da cura, mesmo não sabendo que seria fácil, logo, que os outros finais são mais acessíveis kkkkk, obrigado por me salvar...',
+        'Gosto tanto de você, meu bem. Tinha certeza que você escolheria a opção correta. Agora podemos viver nossas vidas juntos, e prosperar.'
       ]
     },
     shoot: {

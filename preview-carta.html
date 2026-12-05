@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>THAYLA — Prévia da Carta Final</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <canvas id="game"></canvas>
+  <div id="boot">CLIQUE PARA INICIAR O ÁUDIO</div>
+
+  <div id="carta-ui" style="position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:40;display:flex;align-items:center;gap:8px;font:11px/1 monospace;letter-spacing:.08em;color:#9fb6c6;pointer-events:none">
+    <span id="carta-tag" style="background:rgba(5,9,14,.8);padding:7px 10px;border:1px solid rgba(120,150,175,.35);white-space:nowrap">PRÉVIA · CARTA DO FINAL 01</span>
+    <button id="carta-reveal" type="button" style="pointer-events:auto;background:rgba(5,9,14,.8);color:#9fd8bc;border:1px solid rgba(120,200,170,.45);padding:7px 10px;font:11px/1 monospace;letter-spacing:.08em;cursor:pointer">REVELAR</button>
+    <button id="carta-replay" type="button" style="pointer-events:auto;background:rgba(5,9,14,.8);color:#d8c79a;border:1px solid rgba(216,176,96,.45);padding:7px 10px;font:11px/1 monospace;letter-spacing:.08em;cursor:pointer">REINICIAR CARTA</button>
+  </div>
+
+  <script src="js/engine.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/lore.js"></script>
+  <script src="js/rooms.js"></script>
+  <script src="js/world.js"></script>
+  <script src="js/endings.js"></script>
+  <script src="js/render.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/game.js"></script>
+  <script>
+    (function () {
+      var params = new URLSearchParams(location.search);
+      var id = params.get('id') || 'cure';
+      if (!LORE.endings[id] || !LORE.endings[id].letter) id = 'cure';
+      var label = id === 'cure' ? 'FINAL 01 — A CURA'
+        : (id === 'shoot' ? 'FINAL 02 — SILÊNCIO' : 'FINAL 03 — CINZAS');
+      var fullyRevealed = params.get('anim') !== '1';
+
+      /* mantém a carta animando, mas ignora ENTER/clique para não sair da prévia */
+      window.updateLetter = function (dt) {
+        if (window.letter) window.letter.t += dt;
+      };
+
+      function open() {
+        var g = window.__thayla;
+        if (!g) return;
+        if (typeof hideBoot === 'function') hideBoot();
+        window.letter = {
+          id: id, t: fullyRevealed ? 9 : 0,
+          ordinal: 1, repeated: false, preview: true
+        };
+        window.state = 'letter';
+        window.fadeA = 0;
+        var tag = document.getElementById('carta-tag');
+        if (tag) tag.textContent = 'PRÉVIA · CARTA DO ' + label;
+      }
+
+      window.addEventListener('load', function () {
+        setTimeout(open, 250);
+      });
+
+      var reveal = document.getElementById('carta-reveal');
+      if (reveal) reveal.addEventListener('click', function () {
+        if (window.letter) window.letter.t = 9;
+      });
+      var replay = document.getElementById('carta-replay');
+      if (replay) replay.addEventListener('click', function () {
+        window.letter = {
+          id: id, t: 0, ordinal: 1, repeated: false, preview: true
+        };
+        window.state = 'letter';
+        window.fadeA = 0;
+      });
+    })();
+  </script>
+</body>
+</html>
