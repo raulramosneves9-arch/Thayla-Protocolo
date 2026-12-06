@@ -11,8 +11,56 @@ var WEAPONS = {
   shotgun: {
     name: 'Escopeta 12', ammo: 'shell', dmg: 22, rate: 0.84, speed: 520,
     spread: 0.21, pellets: 7, life: 0.34, shake: 5, sfx: 'shotgun'
+  },
+  m14: {
+    name: 'M14 7.62', ammo: 'ammo762', dmg: 58, rate: 0.34, speed: 760,
+    spread: 0.018, pellets: 1, life: 0.9, shake: 2.1, sfx: 'rifle'
+  },
+  bazooka: {
+    name: 'Bazuca', ammo: 'rocket', dmg: 0, rate: 1.5, speed: 360,
+    spread: 0, pellets: 1, life: 1.8, shake: 9, sfx: 'bazooka',
+    explosive: { radius: 104, dmg: 280, min: 120 }
   }
 };
+
+/* caixotes rendem mais munição para acompanhar a vida maior dos bosses */
+var CRATE_AMMO_MULT = 1.35;
+
+function baseInventory() {
+  return {
+    ammo9: 12, shell: 0, ammo762: 0, rocket: 0, herb: 0,
+    weapon: 'gun', shotgun: false, m14: false, bazooka: false
+  };
+}
+
+function normalizeInventory(src) {
+  var out = baseInventory();
+  if (src) {
+    for (var k in out) {
+      if (src[k] !== undefined) out[k] = src[k];
+    }
+  }
+  out.ammo9 = Math.max(0, out.ammo9 | 0);
+  out.shell = Math.max(0, out.shell | 0);
+  out.ammo762 = Math.max(0, out.ammo762 | 0);
+  out.rocket = Math.max(0, out.rocket | 0);
+  out.herb = Math.max(0, out.herb | 0);
+  out.shotgun = !!out.shotgun;
+  out.m14 = !!out.m14;
+  out.bazooka = !!out.bazooka;
+  if (!WEAPONS[out.weapon] || (out.weapon !== 'gun' && !out[out.weapon])) {
+    out.weapon = 'gun';
+  }
+  return out;
+}
+
+function weaponOrder() {
+  var list = ['gun'];
+  if (inv.shotgun) list.push('shotgun');
+  if (inv.m14) list.push('m14');
+  if (inv.bazooka) list.push('bazooka');
+  return list;
+}
 
 var KEYNAMES = {
   keycard: 'Cartão R.P.D.',
@@ -30,7 +78,7 @@ var KEYNAMES = {
 var state = 'title';
 var room = null, roomId = null;
 var world = {};
-var flags = {}, inv = { ammo9: 12, shell: 0, herb: 0, weapon: 'gun', shotgun: false }, docs = {};
+var flags = {}, inv = baseInventory(), docs = {};
 var objective = '';
 var cam = { x: 0, y: 0 };
 var shake = 0, shakeX = 0, shakeY = 0;
@@ -91,7 +139,9 @@ function toggleMount() {
 
 function itemName(t) {
   return {
-    ammo9: 'Munição 9mm', shell: 'Cartuchos 12', herb: 'Erva medicinal',
+    ammo9: 'Munição 9mm', ammo762: 'Munição 7.62', shell: 'Cartuchos 12',
+    rocket: 'Foguete explosivo', herb: 'Erva medicinal',
+    m14: 'Fuzil M14', bazooka: 'Bazuca',
     keycard: 'Cartão R.P.D.', key_farmacia: 'Chave da Farmácia',
     reagent: 'Reagente A-3', core: 'Núcleo da Rainha', blood: 'Sangue S-0',
     serum: 'Soro da Quimera'
@@ -114,8 +164,8 @@ function makeEnemy(type, x, y, uid, mutateChance) {
     spitter: { hp: 90, speed: 24, dmg: 9, reach: 14, windup: 0.62, hw: 7, hh: 6 },
     brute: { hp: 320, speed: 22, dmg: 22, reach: 20, windup: 0.58, hw: 11, hh: 11 },
     chimera: { hp: 620, speed: 30, dmg: 26, reach: 30, windup: 0.58, hw: 17, hh: 16 },
-    queen: { hp: 600, speed: 22, dmg: 14, reach: 28, windup: 0.5, hw: 20, hh: 14 },
-    raul: { hp: 1200, speed: 54, dmg: 16, reach: 16, windup: 0.35, hw: 6, hh: 7 }
+    queen: { hp: 3000, speed: 22, dmg: 14, reach: 28, windup: 0.5, hw: 20, hh: 14 },
+    raul: { hp: 3000, speed: 54, dmg: 16, reach: 16, windup: 0.35, hw: 6, hh: 7 }
   }[type] || { hp: 100, speed: 24, dmg: 10, reach: 14, windup: 0.34, hw: 6, hh: 7 };
 
   var hard = thaylaMode && THAYLA_ENEMY[type];
@@ -218,7 +268,8 @@ function loadRoom(id, pos) {
         t: storedCrate.loot || 'ammo9',
         x: storedCrate.x + storedCrate.w / 2,
         y: storedCrate.y + storedCrate.h / 2,
-        n: storedCrate.ammo || 8, uid: dropId, bob: 0
+        n: Math.max(1, Math.ceil((storedCrate.ammo || 8) * CRATE_AMMO_MULT)),
+        uid: dropId, bob: 0
       });
     }
   }
@@ -578,7 +629,8 @@ function damageBreakable(crate, damage) {
     room.items.push({
       t: crate.loot || 'ammo9',
       x: crate.x + crate.w / 2, y: crate.y + crate.h / 2,
-      n: crate.ammo || 8, uid: dropId, bob: 0
+      n: Math.max(1, Math.ceil((crate.ammo || 8) * CRATE_AMMO_MULT)),
+      uid: dropId, bob: 0
     });
   }
   for (var p = 0; p < 10; p++) {
@@ -654,8 +706,8 @@ function applyRaulMonster(e, silent) {
   e.transformed = true;
   e.transforming = false;
   e.invuln = false;
-  e.maxhp = 900;
-  e.hp = 900;
+  e.maxhp = 3000;
+  e.hp = 3000;
   e.hw = 12;
   e.hh = 14;
   e.speed = 66;
@@ -931,11 +983,16 @@ function shoot() {
 
   for (var i = 0; i < w.pellets; i++) {
     var a = player.aim + rand(-w.spread, w.spread);
-    bullets.push({
+    var shot = {
       x: bx, y: by,
       vx: Math.cos(a) * w.speed, vy: Math.sin(a) * w.speed,
       life: w.life, dmg: w.dmg
-    });
+    };
+    if (w.explosive) {
+      shot.kind = 'rocket';
+      shot.explosive = w.explosive;
+    }
+    bullets.push(shot);
   }
 
   parts.push({
@@ -2037,6 +2094,61 @@ function updateEnemies(dt) {
   }
 }
 
+function rocketExplode(x, y, cfg) {
+  cfg = cfg || {};
+  var radius = cfg.radius || 100;
+  var maxDmg = cfg.dmg || 260;
+  var minDmg = cfg.min || 90;
+
+  Sfx.boom();
+  shake = Math.max(shake, 13);
+  shockwaves.push({
+    x: x, y: y, r: 10, max: radius + 14,
+    life: 0.58, maxLife: 0.58, c: '#ffb060'
+  });
+
+  for (var i = 0; i < 38; i++) {
+    var a = i * TAU / 38 + rand(-0.08, 0.08);
+    var sp = rand(60, 240);
+    parts.push({
+      x: x, y: y,
+      vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - rand(6, 38),
+      life: rand(0.28, 0.8), max: 0.8, r: rand(1.2, 3.2),
+      c: pick(['#ffe08a', '#ff9a3a', '#e05a2a', '#5a2a20']),
+      grav: 120, shape: 'dot'
+    });
+  }
+  for (var s = 0; s < 14; s++) {
+    parts.push({
+      x: x + rand(-12, 12), y: y + rand(-10, 10),
+      vx: rand(-30, 30), vy: -rand(20, 80),
+      life: rand(0.4, 1.0), max: 1.0, r: rand(2, 4.5),
+      c: pick(['#4a4038', '#6a5a4a', '#8a7a68']),
+      grav: -20, shape: 'dot'
+    });
+  }
+
+  for (var j = 0; j < room.enemies.length; j++) {
+    var e = room.enemies[j];
+    if (e.dead) continue;
+    var d = dist(x, y, e.x, e.y);
+    if (d > radius + e.hw) continue;
+    var f = 1 - clamp(d / radius, 0, 1);
+    var dmg = Math.round(minDmg + (maxDmg - minDmg) * f);
+    var hj = Math.atan2(e.y - y, e.x - x);
+    hurtEnemy(e, dmg, Math.cos(hj) * 2.4, Math.sin(hj) * 2.4);
+  }
+
+  for (var c = 0; c < room.breakables.length; c++) {
+    var crate = room.breakables[c];
+    if (crate.broken) continue;
+    var cx = crate.x + crate.w / 2, cy = crate.y + crate.h / 2;
+    if (dist(x, y, cx, cy) < radius + Math.max(crate.w, crate.h) * 0.35) {
+      damageBreakable(crate, crate.hp);
+    }
+  }
+}
+
 function updateBullets(dt) {
   for (var i = bullets.length - 1; i >= 0; i--) {
     var b = bullets[i];
@@ -2068,6 +2180,7 @@ function updateBullets(dt) {
             b.dodged.push(e);
             continue;
           }
+          if (b.explosive) { dead = true; break; }
           hurtEnemy(e, b.dmg, b.vx, b.vy);
           dead = true;
           break;
@@ -2077,7 +2190,10 @@ function updateBullets(dt) {
     }
 
     b.life -= dt;
-    if (dead || b.life <= 0) bullets.splice(i, 1);
+    if (dead || b.life <= 0) {
+      if (b.explosive) rocketExplode(b.x, b.y, b.explosive);
+      bullets.splice(i, 1);
+    }
   }
 }
 
@@ -2511,10 +2627,27 @@ function takeItem(it) {
     inv.ammo9 += it.n || 8;
     Sfx.pickup();
     showToast('+ ' + (it.n || 8) + ' MUNIÇÃO 9MM');
+  } else if (it.t === 'ammo762') {
+    inv.ammo762 += it.n || 12;
+    Sfx.pickup();
+    showToast('+ ' + (it.n || 12) + ' MUNIÇÃO 7.62');
   } else if (it.t === 'shell') {
     inv.shell += it.n || 4;
     Sfx.pickup();
     showToast('+ ' + (it.n || 4) + ' CARTUCHOS 12');
+  } else if (it.t === 'm14') {
+    inv.m14 = true;
+    inv.ammo762 += it.n || 24;
+    if (inv.weapon === 'gun') inv.weapon = 'm14';
+    Sfx.pickup();
+    Sfx.ui();
+    showToast('M14 7.62 · +' + (it.n || 24) + ' MUNIÇÕES · [Q] TROCAR');
+  } else if (it.t === 'bazooka') {
+    inv.bazooka = true;
+    inv.rocket = Math.max(inv.rocket, it.n || 1);
+    Sfx.pickup();
+    Sfx.ui();
+    showToast('BAZUCA · 1 FOGUETE EXPLOSIVO · [Q] TROCAR');
   } else if (it.t === 'herb') {
     inv.herb++;
     Sfx.pickup();
@@ -2635,7 +2768,7 @@ function loadGame() {
     if ((data.v || 1) < 2) migrateLegacyDelegacia(data);
 
     flags = data.flags || {};
-    inv = data.inv || { ammo9: 12, shell: 0, herb: 0, weapon: 'gun', shotgun: false };
+    inv = normalizeInventory(data.inv);
     thaylaMode = !!data.thayla;
     docs = data.docs || {};
     visitedRooms = data.visitedRooms || {};
@@ -2683,7 +2816,7 @@ function newGame(thayla) {
   visitedRooms = {};
   pauseUI = null;
   baseCache = {};
-  inv = { ammo9: 12, shell: 0, herb: 0, weapon: 'gun', shotgun: false };
+  inv = baseInventory();
   player.maxhp = 100;
   player.hp = 100;
   player.dead = false;
@@ -2717,8 +2850,13 @@ function retry() {
     flags.raul_intro = false;
     flags.raul_fight = false;
     flags.raul_transformed = false;
-    inv.ammo9 = Math.max(inv.ammo9, 36);
-    inv.shell = Math.max(inv.shell, 10);
+  }
+  if ((roomId === 'terraco' && !flags.raul_done) ||
+      (roomId === 'esgoto' && !flags.queen_dead)) {
+    inv.ammo9 = Math.max(inv.ammo9, 54);
+    inv.shell = Math.max(inv.shell, 16);
+    if (inv.m14) inv.ammo762 = Math.max(inv.ammo762, 36);
+    if (inv.bazooka) inv.rocket = Math.max(inv.rocket, 1);
     inv.herb = Math.max(inv.herb, 2);
   }
   loadRoom(roomId, lastEntry || null);
@@ -2871,10 +3009,14 @@ function updatePlay(dt) {
   if (Input.hit('Escape')) { openInventory(); return; }
   if (Input.hit('KeyE')) doInteract();
   if (Input.hit('KeyH')) useHerb();
-  if (Input.hit('KeyQ') && inv.shotgun) {
-    inv.weapon = inv.weapon === 'gun' ? 'shotgun' : 'gun';
-    Sfx.ui();
-    showToast(WEAPONS[inv.weapon].name.toUpperCase());
+  if (Input.hit('KeyQ')) {
+    var owned = weaponOrder();
+    if (owned.length > 1) {
+      var wi = owned.indexOf(inv.weapon);
+      inv.weapon = owned[(wi + 1) % owned.length];
+      Sfx.ui();
+      showToast(WEAPONS[inv.weapon].name.toUpperCase());
+    }
   }
   if (Input.hit('KeyR') && flags.mount) toggleMount();
 

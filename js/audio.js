@@ -172,6 +172,20 @@ var Sfx = (function () {
       tone(92, 0.32, 'sawtooth', 0.26, 28);
       tone(43, 0.46, 'sine', 0.24, 24);
     },
+    rifle: function () {
+      noise(0.045, 6800, 1.2, 0.46, 'highpass');
+      noise(0.26, 1900, 0.7, 0.3, 'bandpass');
+      noise(0.34, 520, 0.7, 0.16, 'lowpass');
+      tone(138, 0.16, 'square', 0.2, 42);
+      tone(56, 0.3, 'sine', 0.2, 28);
+    },
+    bazooka: function () {
+      noise(0.08, 3600, 1.1, 0.42, 'highpass');
+      noise(0.55, 620, 0.5, 0.5, 'lowpass');
+      noise(0.4, 160, 0.7, 0.24, 'lowpass');
+      tone(74, 0.48, 'sawtooth', 0.24, 22);
+      tone(39, 0.7, 'sine', 0.22, 18);
+    },
     dry: function () { noise(0.03, 3000, 1, 0.12, 'highpass'); },
     knife: function () { noise(0.11, 4200, 1.2, 0.16, 'highpass'); },
     hit: function () {

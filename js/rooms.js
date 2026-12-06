@@ -142,7 +142,8 @@ window.ROOMS = {
       { t: 'keycard', x: 726, y: 342, take: true, uid: 'd_keycard' },
       { t: 'key_farmacia', x: 900, y: 226, take: true, uid: 'd_keyfarm' },
       { t: 'ammo9', x: 560, y: 470, n: 24, uid: 'd_ammo9_c' },
-      { t: 'shell', x: 604, y: 470, n: 6, uid: 'd_shell' }
+      { t: 'shell', x: 604, y: 470, n: 6, uid: 'd_shell' },
+      { t: 'm14', x: 610, y: 250, n: 30, take: true, uid: 'd_m14' }
     ],
 
     notes: [
@@ -192,7 +193,7 @@ window.ROOMS = {
       { t: 'crate', x: 540, y: 390, w: 34, h: 34, solid: true,
         breakable: true, crateId: 'hospital_supplies', ammo: 10, loot: 'shell' },
       { t: 'crate', x: 660, y: 440, w: 34, h: 34, solid: true,
-        breakable: true, crateId: 'hospital_supplies_2', ammo: 14 },
+        breakable: true, crateId: 'hospital_supplies_2', ammo: 18, loot: 'ammo762' },
       { t: 'crate', x: 140, y: 460, w: 34, h: 34, solid: true,
         breakable: true, crateId: 'hospital_supplies_3', ammo: 1, loot: 'herb' },
       { t: 'body', x: 470, y: 220, w: 20, h: 8 }
@@ -263,7 +264,7 @@ window.ROOMS = {
       { t: 'crate', x: 740, y: 180, w: 34, h: 34, solid: true,
         breakable: true, crateId: 'tunel_supplies_2', ammo: 8, loot: 'shell' },
       { t: 'crate', x: 300, y: 430, w: 34, h: 34, solid: true,
-        breakable: true, crateId: 'tunel_supplies_3', ammo: 14 },
+        breakable: true, crateId: 'tunel_supplies_3', ammo: 18, loot: 'ammo762' },
       { t: 'crate', x: 640, y: 120, w: 34, h: 34, solid: true,
         breakable: true, crateId: 'tunel_supplies_4', ammo: 6, loot: 'shell' },
       { t: 'body', x: 650, y: 440, w: 20, h: 8 }
@@ -326,7 +327,7 @@ window.ROOMS = {
       { t: 'crate', x: 180, y: 350, w: 34, h: 34, solid: true,
         breakable: true, crateId: 'arquivo_supplies', ammo: 10 },
       { t: 'crate', x: 600, y: 400, w: 34, h: 34, solid: true,
-        breakable: true, crateId: 'arquivo_supplies_2', ammo: 12 },
+        breakable: true, crateId: 'arquivo_supplies_2', ammo: 16, loot: 'ammo762' },
       { t: 'crate', x: 100, y: 250, w: 34, h: 34, solid: true,
         breakable: true, crateId: 'arquivo_supplies_3', ammo: 1, loot: 'herb' },
       { t: 'body', x: 590, y: 350, w: 20, h: 8 }
@@ -388,7 +389,7 @@ window.ROOMS = {
       { t: 'crate', x: 240, y: 360, w: 34, h: 34, solid: true,
         breakable: true, crateId: 'praca_supplies_2', ammo: 4, loot: 'shell' },
       { t: 'crate', x: 1040, y: 540, w: 34, h: 34, solid: true,
-        breakable: true, crateId: 'praca_supplies_3', ammo: 14 },
+        breakable: true, crateId: 'praca_supplies_3', ammo: 18, loot: 'ammo762' },
       { t: 'barricade', x: 600, y: 176, w: 90, h: 16, solid: true },
       { t: 'body', x: 380, y: 360, w: 20, h: 8 },
       { t: 'lamp', x: 300, y: 136, w: 6, h: 4 },
@@ -472,7 +473,7 @@ window.ROOMS = {
       { t: 'crate', x: 328, y: 260, w: 34, h: 34, solid: true,
         breakable: true, crateId: 'farmacia_supplies', ammo: 8 },
       { t: 'crate', x: 650, y: 400, w: 34, h: 34, solid: true,
-        breakable: true, crateId: 'farmacia_supplies_2', ammo: 12 },
+        breakable: true, crateId: 'farmacia_supplies_2', ammo: 16, loot: 'ammo762' },
       { t: 'crate', x: 120, y: 350, w: 34, h: 34, solid: true,
         breakable: true, crateId: 'farmacia_supplies_3', ammo: 1, loot: 'herb' },
       { t: 'body', x: 200, y: 300, w: 20, h: 8 }
@@ -536,7 +537,7 @@ window.ROOMS = {
       { t: 'crate', x: 840, y: 350, w: 34, h: 34, solid: true,
         breakable: true, crateId: 'esgoto_supplies_2', ammo: 8 },
       { t: 'crate', x: 500, y: 500, w: 34, h: 34, solid: true,
-        breakable: true, crateId: 'esgoto_supplies_3', ammo: 14 },
+        breakable: true, crateId: 'esgoto_supplies_3', ammo: 22, loot: 'ammo762' },
       { t: 'crate', x: 940, y: 200, w: 34, h: 34, solid: true,
         breakable: true, crateId: 'esgoto_supplies_4', ammo: 4, loot: 'shell' },
       { t: 'barrel', x: 900, y: 100, w: 20, h: 20, solid: true },
@@ -606,7 +607,7 @@ window.ROOMS = {
       { t: 'crate', x: 120, y: 300, w: 34, h: 34, solid: true,
         breakable: true, crateId: 'estacao_supplies_2', ammo: 8, loot: 'shell' },
       { t: 'crate', x: 300, y: 480, w: 34, h: 34, solid: true,
-        breakable: true, crateId: 'estacao_supplies_3', ammo: 14 },
+        breakable: true, crateId: 'estacao_supplies_3', ammo: 20, loot: 'ammo762' },
       { t: 'crate', x: 600, y: 440, w: 34, h: 34, solid: true,
         breakable: true, crateId: 'estacao_supplies_4', ammo: 1, loot: 'herb' },
       { t: 'body', x: 480, y: 430, w: 20, h: 8 }
@@ -689,7 +690,7 @@ window.ROOMS = {
       { t: 'crate', x: 548, y: 408, w: 34, h: 34, solid: true,
         breakable: true, crateId: 'lab_supplies', ammo: 8 },
       { t: 'crate', x: 200, y: 440, w: 34, h: 34, solid: true,
-        breakable: true, crateId: 'lab_supplies_2', ammo: 14 },
+        breakable: true, crateId: 'lab_supplies_2', ammo: 24, loot: 'ammo762' },
       { t: 'crate', x: 340, y: 370, w: 34, h: 34, solid: true,
         breakable: true, crateId: 'lab_supplies_3', ammo: 4, loot: 'shell' },
       { t: 'elevator', x: 858, y: 40, w: 72, h: 74, solid: true },
@@ -769,7 +770,7 @@ window.ROOMS = {
       { t: 'crate', x: 90, y: 300, w: 34, h: 34, solid: true,
         breakable: true, crateId: 'terraco_supplies_2', ammo: 6 },
       { t: 'crate', x: 300, y: 200, w: 34, h: 34, solid: true,
-        breakable: true, crateId: 'terraco_supplies_3', ammo: 12 },
+        breakable: true, crateId: 'terraco_supplies_3', ammo: 28, loot: 'ammo762' },
       { t: 'crate', x: 250, y: 420, w: 34, h: 34, solid: true,
         breakable: true, crateId: 'terraco_supplies_4', ammo: 1, loot: 'herb' },
       { t: 'helipad', x: 400, y: 300, w: 150, h: 150 }

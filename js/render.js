@@ -229,6 +229,9 @@ function drawItems(g) {
     else if (it.t === 'serum') col = '#ff7a8a';
     else if (it.t === 'core') col = '#ff6a5a';
     else if (it.t === 'keycard') col = '#e0c860';
+    else if (it.t === 'ammo762') col = '#d8b060';
+    else if (it.t === 'm14') col = '#8ab8d8';
+    else if (it.t === 'bazooka') col = '#c07a4a';
     else if (it.t.indexOf('key') === 0) col = '#e0c860';
 
     g.globalAlpha = glow + (near ? 0.25 : 0);
@@ -244,6 +247,21 @@ function drawItems(g) {
       fillRect(g, x - 3, y - 2, 2, 4, '#c04a3a');
       fillRect(g, x - 0.5, y - 2, 2, 4, '#c04a3a');
       fillRect(g, x + 2, y - 2, 2, 4, '#c04a3a');
+    } else if (it.t === 'ammo762') {
+      fillRect(g, x - 5, y - 3, 10, 6, '#4a4230');
+      fillRect(g, x - 4, y - 2, 2.6, 4, '#c8a050');
+      fillRect(g, x - 0.6, y - 2, 2.6, 4, '#c8a050');
+      fillRect(g, x + 2.8, y - 2, 2.6, 4, '#c8a050');
+    } else if (it.t === 'm14') {
+      fillRect(g, x - 8, y - 1, 16, 2.6, '#3a2a22');
+      fillRect(g, x - 8, y - 2.6, 4, 5.2, '#7a5a3a');
+      fillRect(g, x + 2, y - 3.4, 5, 2.2, '#8a949c');
+      fillRect(g, x - 1, y + 1.4, 2.4, 4, '#2a2220');
+    } else if (it.t === 'bazooka') {
+      fillRect(g, x - 8, y - 2, 14, 4, '#4a3a30');
+      fillRect(g, x - 8, y - 2.8, 14, 1.4, '#8a6a50');
+      fillRect(g, x + 5, y - 3.6, 4, 7.2, '#7a5a40');
+      fillRect(g, x + 2, y + 2, 2.2, 3.4, '#2a2220');
     } else if (it.t === 'herb') {
       fillCircle(g, x, y, 4, '#3f8a4a');
       fillCircle(g, x - 2, y - 2, 2.4, '#6ad06a');
@@ -605,6 +623,21 @@ function drawPlayerLayer(g) {
 function drawBullets(g) {
   for (var i = 0; i < bullets.length; i++) {
     var b = bullets[i];
+    if (b.kind === 'rocket') {
+      var ra = Math.atan2(b.vy, b.vx);
+      g.save();
+      g.translate(b.x, b.y);
+      g.rotate(ra);
+      g.globalAlpha = 0.35;
+      fillCircle(g, -10, 0, 5.5, '#ff9a3a');
+      g.globalAlpha = 1;
+      fillRect(g, -14, -1.4, 8, 2.8, '#ffcf6a');
+      fillRect(g, -8, -2.4, 12, 4.8, '#4a4238');
+      fillRect(g, 4, -2, 4, 4, '#9a8a70');
+      fillCircle(g, 9, 0, 2.2, '#ff6a2a');
+      g.restore();
+      continue;
+    }
     g.strokeStyle = 'rgba(255,230,150,0.85)';
     g.lineWidth = 1.4;
     g.beginPath();

@@ -98,7 +98,7 @@ function drawHUD(g) {
   var w = WEAPONS[inv.weapon] || WEAPONS.gun;
   textShadow(g, w.name.toUpperCase(), 468, 241, 5.8, '#5f8098', 'right');
   textShadow(g, String(inv[w.ammo]), 468, 257, 14, inv[w.ammo] > 0 ? '#e8e0c8' : '#a05050', 'right', true);
-  if (inv.shotgun) textShadow(g, '[Q]', 400, 257, 6, '#4a6376', 'right');
+  if (weaponOrder().length > 1) textShadow(g, '[Q]', 400, 257, 6, '#4a6376', 'right');
 
   textShadow(g, '[M] MAPA', 394, 24, 6.2, '#55758a', 'right');
 
@@ -424,6 +424,8 @@ function drawInventory(g) {
   var yy = colY + 14;
   var weapons = [{ id: 'gun', label: 'PISTOLA .40', ammo: 'ammo9' }];
   if (inv.shotgun) weapons.push({ id: 'shotgun', label: 'ESCOPETA 12', ammo: 'shell' });
+  if (inv.m14) weapons.push({ id: 'm14', label: 'M14 7.62', ammo: 'ammo762' });
+  if (inv.bazooka) weapons.push({ id: 'bazooka', label: 'BAZUCA', ammo: 'rocket' });
 
   for (var i = 0; i < weapons.length; i++) {
     var wp = weapons[i];
