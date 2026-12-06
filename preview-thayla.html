@@ -44,13 +44,15 @@
     </div>
   </div>
 
-  <div id="preview-ui" style="position:fixed;left:50%;bottom:12px;transform:translateX(-50%);z-index:40;display:flex;align-items:center;gap:8px;font:11px/1 monospace;letter-spacing:.08em;color:#9fb6c6;pointer-events:none">
-    <span id="preview-scenes" style="display:flex;gap:4px;pointer-events:auto">
+  <div id="preview-ui" style="position:fixed;left:50%;bottom:12px;transform:translateX(-50%);z-index:40;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px;max-width:calc(100vw - 24px);font:11px/1 monospace;letter-spacing:.08em;color:#9fb6c6;pointer-events:none">
+    <span id="preview-scenes" style="display:flex;flex-wrap:wrap;justify-content:center;gap:4px;pointer-events:auto">
       <button type="button" data-scene="quimera" style="background:rgba(5,9,14,.78);color:#9fb6c6;border:1px solid rgba(120,150,175,.28);padding:7px 8px;font:11px/1 monospace;letter-spacing:.06em;cursor:pointer">QUIMERA</button>
       <button type="button" data-scene="zumbi" style="background:rgba(5,9,14,.78);color:#9fb6c6;border:1px solid rgba(120,150,175,.28);padding:7px 8px;font:11px/1 monospace;letter-spacing:.06em;cursor:pointer">ZUMBI</button>
       <button type="button" data-scene="cuspidor" style="background:rgba(5,9,14,.78);color:#9fb6c6;border:1px solid rgba(120,150,175,.28);padding:7px 8px;font:11px/1 monospace;letter-spacing:.06em;cursor:pointer">CUSPIDOR</button>
       <button type="button" data-scene="mutante" style="background:rgba(5,9,14,.78);color:#9fb6c6;border:1px solid rgba(120,150,175,.28);padding:7px 8px;font:11px/1 monospace;letter-spacing:.06em;cursor:pointer">MUTANTE</button>
       <button type="button" data-scene="aranha" style="background:rgba(5,9,14,.78);color:#9fb6c6;border:1px solid rgba(120,150,175,.28);padding:7px 8px;font:11px/1 monospace;letter-spacing:.06em;cursor:pointer">ARANHA</button>
+      <button type="button" data-scene="raul" style="background:rgba(5,9,14,.78);color:#9fb6c6;border:1px solid rgba(120,150,175,.28);padding:7px 8px;font:11px/1 monospace;letter-spacing:.06em;cursor:pointer">RAUL</button>
+      <button type="button" data-scene="raul_monstro" style="background:rgba(5,9,14,.78);color:#9fb6c6;border:1px solid rgba(120,150,175,.28);padding:7px 8px;font:11px/1 monospace;letter-spacing:.06em;cursor:pointer">RAUL 2</button>
     </span>
     <span id="preview-tag" style="background:rgba(5,9,14,.78);padding:7px 10px;border:1px solid rgba(120,150,175,.35);white-space:nowrap">PRÉVIA · MODO THAYLA</span>
     <span id="preview-hint" style="background:rgba(5,9,14,.6);padding:7px 10px;border:1px solid rgba(120,150,175,.22);color:#7f96a6;white-space:nowrap">rabo puxa · salto em área</span>
@@ -93,6 +95,14 @@
         aranha: {
           room: 'esgoto', spawn: { x: 512, y: 400 }, type: 'queen',
           label: 'ARANHA-RAINHA', hint: 'ácido · teia · salto · ninho · fúria'
+        },
+        raul: {
+          room: 'terraco', spawn: { x: 400, y: 400 }, type: 'raul', phase: 1,
+          label: 'RAUL', hint: 'investida · frascos · recuo · ácido'
+        },
+        raul_monstro: {
+          room: 'terraco', spawn: { x: 400, y: 400 }, type: 'raul', phase: 2,
+          label: 'RAUL MUTANTE', hint: 'salto · impacto · ácido · fúria'
         }
       };
       var sceneKey = SCENES[cena] ? cena : 'quimera';
@@ -127,8 +137,11 @@
         f.seen_esgoto = true;
         f.queen_dead = false;
         f.core_taken = false;
+        f.raul_intro = true;
         /* esconde a seta-guia nesta prévia para o foco ficar na criatura */
-        f.raul_done = true;
+        f.raul_done = !scene.phase;
+        f.raul_fight = !!scene.phase;
+        f.raul_transformed = scene.phase === 2;
 
         var inv = g.inv();
         inv.ammo9 = 90;
@@ -160,6 +173,14 @@
             e.qPounceCd = 3.4;
             e.spawnCd = 5.0;
             if (furia) e.hp = Math.max(1, Math.ceil(e.maxhp * 0.48));
+          } else if (e.type === 'raul') {
+            e.atkCd = 0.8;
+            e.acidCd = 1.2;
+            e.rFlaskCd = 1.4;
+            e.rSlamCd = 1.6;
+            e.rLeapCd = 2.2;
+            e.rBackCd = 2.0;
+            if (scene.phase === 2) e.hp = Math.ceil(e.maxhp * 0.55);
           }
         }
 

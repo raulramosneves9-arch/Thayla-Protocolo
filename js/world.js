@@ -2031,13 +2031,17 @@ var Art = (function () {
     var vein = hurt ? '#ffd0d0' : '#c23856';
     var bone = hurt ? '#fff8e8' : '#d8c9a6';
     var gore = hurt ? '#ffd8d0' : '#7a1430';
-    var eyeC = hurt ? '#fff0d0' : '#ff2a2a';
-    var eyeD = hurt ? '#ff9a7a' : '#8a0808';
+    var eyeC = hurt ? '#fff0d0' : (e.rEnraged ? '#ff7a2a' : '#ff2a2a');
+    var eyeD = hurt ? '#ff9a7a' : (e.rEnraged ? '#c83a08' : '#8a0808');
 
     g.save();
     g.translate(e.x, e.y + 8);
     g.scale(sc, sc);
     g.translate(-e.x, -(e.y + 8));
+    if (e.rEnraged) {
+      g.globalAlpha = 0.10 + 0.07 * Math.sin(t * 8 + e.seed);
+      fillEllipse(g, e.x, e.y - 6, 20, 27, '#e05a2a');
+    }
     g.globalAlpha = 0.55 + 0.45 * emerge;
 
     var x = e.x, y = e.y + bob;
@@ -2275,13 +2279,19 @@ var Art = (function () {
       drawRaulKneeling(g, e, t);
       return;
     }
+    var air = e.airOff || 0;
+    var shadowScale = 1 - clamp(air / 150, 0, 0.45);
     if (e.form === 'monster') {
-      drawShadow(g, e.x, e.y + 11, 15, 5, 0.42);
-      drawRaulMonster(g, e, t);
-      return;
+      drawShadow(g, e.x, e.y + 11, 15 * shadowScale, 5 * shadowScale, 0.42 * shadowScale);
+    } else {
+      drawShadow(g, e.x, e.y + 8, 7.5 * shadowScale, 3 * shadowScale, 0.34 * shadowScale);
     }
-    drawShadow(g, e.x, e.y + 8, 7.5, 3, 0.34);
-    drawRaulHuman(g, e, t);
+
+    g.save();
+    if (air) g.translate(0, -air);
+    if (e.form === 'monster') drawRaulMonster(g, e, t);
+    else drawRaulHuman(g, e, t);
+    g.restore();
   }
 
   function drawTick(g, e, t) {

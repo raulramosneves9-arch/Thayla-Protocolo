@@ -1253,12 +1253,352 @@ check('luta da aranha-rainha roda 900 quadros', () => {
     g.Input.down['KeyD'] = i % 60 < 25;
     g.Input.down['KeyA'] = i % 90 < 15;
     g.update(1 / 60);
+    g.render();
     if (g.ebullets.length > 200) throw new Error('projéteis da rainha acumulando');
     const ticks = g.__thayla.getRoom().enemies.filter(e => e.type === 'tick' && !e.dead).length;
     if (ticks > 6) throw new Error('filhotes passaram do limite');
     if (g.__thayla.getAcidPools().length > 30) throw new Error('poças acumulando');
   }
   g.Input.down['KeyW'] = false; g.Input.down['KeyD'] = false; g.Input.down['KeyA'] = false;
+  g.newGame(false);
+});
+
+check('telegrafias e projéteis da rainha renderizam', () => {
+  g.newGame(true);
+  g.__thayla.flags().seen_esgoto = true;
+  g.loadRoom('esgoto', { x: 512, y: 400 });
+  g.__thayla.setState('play');
+  const q = g.__thayla.getRoom().enemies.find(e => e.type === 'queen');
+  const p = g.player;
+  p.slowT = 1; p.slowMul = 0.4;
+  for (const kind of ['acid', 'web', 'pounce', 'summon']) {
+    q.qKind = kind; q.atkWind = 0.3; q.qAim = 1;
+    g.render();
+  }
+  q.qKind = ''; q.atkWind = 0;
+  q.qLeapT = 0.2; q.qLeapDur = 0.4; q.qLeapTX = 500; q.qLeapTY = 340; q.airOff = 20;
+  g.render();
+  q.qLeapT = 0; q.airOff = 0;
+  g.ebullets.push({ kind: 'web', x: 500, y: 300, vx: 100, vy: 0, r: 5, life: 2 });
+  g.render();
+  q.qEnraged = true;
+  g.render();
+  p.slowT = 0; p.slowMul = 1;
+  g.newGame(false);
+});
+
+check('teia da rainha é evitada na esquiva e não causa dano', () => {
+  g.newGame(true);
+  g.__thayla.flags().seen_esgoto = true;
+  g.loadRoom('esgoto', { x: 512, y: 400 });
+  g.__thayla.setState('play');
+  const room = g.__thayla.getRoom();
+  const q = room.enemies.find(e => e.type === 'queen');
+  room.enemies.forEach(e => { if (e !== q) e.dead = true; });
+  const p = g.player;
+  p.x = 500; p.y = 300; p.hp = 100; p.maxhp = 100;
+  p.inv = 0; p.dodge = 0.2; p.slowT = 0; p.slowMul = 1;
+  g.ebullets.length = 0;
+  g.ebullets.push({ kind: 'web', x: 500, y: 300, vx: 0, vy: 0, r: 5, life: 2, slowT: 2.4, slowMul: 0.4 });
+  g.updateEbullets(1 / 60);
+  if (p.slowT > 0) throw new Error('teia pegou durante a esquiva');
+  if (p.hp !== 100) throw new Error('teia causou dano');
+  p.dodge = 0;
+  g.updateEbullets(1 / 60);
+  if (p.slowT <= 0) throw new Error('teia não pegou depois da esquiva');
+  g.newGame(false);
+});
+
+check('lentidão da teia expira e o passo volta ao normal', () => {
+  g.newGame(true);
+  g.__thayla.setState('play');
+  const p = g.player;
+  p.slowT = 0.5;
+  p.slowMul = 0.4;
+  for (let i = 0; i < 40; i++) g.update(1 / 60);
+  if (p.slowT > 0) throw new Error('lentidão não expirou');
+  if (p.slowMul !== 1) throw new Error('multiplicador não voltou ao normal');
+  g.newGame(false);
+});
+
+check('fúria da rainha não acumula velocidade', () => {
+  g.newGame(true);
+  g.__thayla.flags().seen_esgoto = true;
+  g.loadRoom('esgoto', { x: 512, y: 400 });
+  g.__thayla.setState('play');
+  const room = g.__thayla.getRoom();
+  const q = room.enemies.find(e => e.type === 'queen');
+  room.enemies.forEach(e => { if (e !== q) e.dead = true; });
+  q.hp = Math.ceil(q.maxhp * 0.4);
+  const base = q.speed;
+  for (let i = 0; i < 60; i++) g.updateQueen(q, 1 / 60);
+  if (!q.qEnraged) throw new Error('rainha não enfureceu');
+  if (Math.abs(q.speed - base * 1.35) > 0.01) {
+    throw new Error('velocidade da fúria acumulou: ' + q.speed);
+  }
+  g.newGame(false);
+});
+
+check('salto da rainha cai em ponto livre', () => {
+  g.newGame(true);
+  g.__thayla.flags().seen_esgoto = true;
+  g.loadRoom('esgoto', { x: 512, y: 400 });
+  g.__thayla.setState('play');
+  const room = g.__thayla.getRoom();
+  const q = room.enemies.find(e => e.type === 'queen');
+  room.enemies.forEach(e => { if (e !== q) e.dead = true; });
+  const p = g.player;
+  p.x = 220; p.y = 150;
+  q.x = 400; q.y = 300;
+  g.queenPounceStart(q);
+  if (q.qLeapT <= 0) throw new Error('salto não iniciou');
+  if (g.pointInSolid(q.qLeapTX, q.qLeapTY)) throw new Error('salto marcou ponto sólido');
+  g.newGame(false);
+});
+
+check('rainha morre, solta o núcleo e limpa o ataque', () => {
+  g.newGame(true);
+  g.__thayla.flags().seen_esgoto = true;
+  g.loadRoom('esgoto', { x: 512, y: 400 });
+  g.__thayla.setState('play');
+  const room = g.__thayla.getRoom();
+  const q = room.enemies.find(e => e.type === 'queen');
+  room.enemies.forEach(e => { if (e !== q) e.dead = true; });
+  q.qKind = 'pounce';
+  q.qLeapT = 0.3;
+  g.hurtEnemy(q, q.maxhp + 100, 1, 0);
+  if (!q.dead) throw new Error('rainha não morreu');
+  if (!g.__thayla.flags().queen_dead) throw new Error('morte da rainha não marcada');
+  if (q.qLeapT !== 0 || q.qKind !== '') throw new Error('ataque não foi limpo na morte');
+  if (!room.items.some(it => it.t === 'core')) throw new Error('núcleo não foi solto');
+  g.newGame(false);
+});
+
+check('ácido da rainha na fúria cria poça', () => {
+  g.newGame(true);
+  g.__thayla.flags().seen_esgoto = true;
+  g.loadRoom('esgoto', { x: 512, y: 400 });
+  g.__thayla.setState('play');
+  const room = g.__thayla.getRoom();
+  const q = room.enemies.find(e => e.type === 'queen');
+  room.enemies.forEach(e => { if (e !== q) e.dead = true; });
+  q.hp = Math.ceil(q.maxhp * 0.4);
+  q.qAim = 0;
+  g.ebullets.length = 0;
+  g.queenAcid(q);
+  if (!g.ebullets.some(b => b.kind === 'glob')) throw new Error('fúria não gerou bolha de ácido');
+  for (let i = 0; i < 70; i++) g.updateEbullets(1 / 60);
+  if (g.__thayla.getAcidPools().length <= 0) throw new Error('bolha não formou poça');
+  g.newGame(false);
+});
+
+check('rainha dispara mais ácido no modo Thayla', () => {
+  function shots(hard) {
+    g.newGame(hard);
+    g.__thayla.flags().seen_esgoto = true;
+    g.loadRoom('esgoto', { x: 512, y: 400 });
+    g.__thayla.setState('play');
+    const room = g.__thayla.getRoom();
+    const q = room.enemies.find(e => e.type === 'queen');
+    room.enemies.forEach(e => { if (e !== q) e.dead = true; });
+    q.hp = q.maxhp;
+    q.qAim = 0;
+    g.ebullets.length = 0;
+    g.queenAcid(q);
+    return g.ebullets.filter(b => b.kind === 'bile').length;
+  }
+  const normal = shots(false);
+  const hard = shots(true);
+  if (normal !== 3) throw new Error('ácido normal deveria ter 3 tiros: ' + normal);
+  if (hard !== 4) throw new Error('ácido Thayla deveria ter 4 tiros: ' + hard);
+  g.newGame(false);
+});
+
+check('Raul humano arremessa frasco e recua quando encurralado', () => {
+  g.newGame(false);
+  const f = g.__thayla.flags();
+  f.raul_done = false; f.raul_intro = true; f.raul_transformed = false; f.raul_fight = true;
+  g.loadRoom('terraco', { x: 400, y: 400 });
+  g.__thayla.setState('play');
+  const room = g.__thayla.getRoom();
+  const raul = room.enemies.find(e => e.type === 'raul');
+  room.enemies.forEach(e => { if (e !== raul) e.dead = true; });
+  const p = g.player;
+  p.maxhp = 1000; p.hp = 1000; p.inv = 0; p.dodge = 0;
+  raul.x = 400; raul.y = 300;
+  p.x = 220; p.y = 300;
+  raul.atkCd = 0; raul.rFlaskCd = 0;
+  g.raulBegin(raul, 'flask');
+  if (raul.rKind !== 'flask' || raul.atkWind <= 0) throw new Error('frasco não começou');
+  for (let i = 0; i < 50; i++) g.updateRaul(raul, 1 / 60);
+  if (!g.ebullets.some(b => b.kind === 'glob')) throw new Error('frasco não foi arremessado');
+  for (let i = 0; i < 90; i++) g.updateEbullets(1 / 60);
+  if (g.__thayla.getAcidPools().length <= 0) throw new Error('frasco não deixou poça');
+
+  g.ebullets.length = 0;
+  g.acidPools.length = 0;
+  p.x = raul.x + 20; p.y = raul.y;
+  raul.atkCd = 0; raul.atkWind = 0; raul.wind = 0; raul.dash = 0;
+  raul.rBackT = 0; raul.rBackCd = 0;
+  const bx = raul.x;
+  g.updateRaul(raul, 1 / 60);
+  if (raul.rBackT <= 0) throw new Error('recuo não começou');
+  for (let i = 0; i < 40; i++) g.updateRaul(raul, 1 / 60);
+  if (Math.abs(raul.x - bx) < 4) throw new Error('Raul não recuou');
+  g.newGame(false);
+});
+
+check('Raul monstruoso usa impacto e salto com área', () => {
+  g.newGame(false);
+  const f = g.__thayla.flags();
+  f.raul_done = false; f.raul_intro = true; f.raul_transformed = true; f.raul_fight = true;
+  g.loadRoom('terraco', { x: 400, y: 400 });
+  g.__thayla.setState('play');
+  const room = g.__thayla.getRoom();
+  const raul = room.enemies.find(e => e.type === 'raul');
+  if (!raul || raul.form !== 'monster') throw new Error('Raul mutante não carregou');
+  room.enemies.forEach(e => { if (e !== raul) e.dead = true; });
+  const p = g.player;
+  p.maxhp = 1000; p.hp = 1000; p.inv = 0; p.dodge = 0; p.dead = false;
+  raul.x = 400; raul.y = 300;
+  p.x = 440; p.y = 300;
+  g.shockwaves.length = 0;
+  g.raulBegin(raul, 'slam');
+  for (let i = 0; i < 50; i++) g.updateRaul(raul, 1 / 60);
+  if (g.shockwaves.length <= 0) throw new Error('impacto não gerou onda');
+  if (p.hp >= 1000) throw new Error('impacto não feriu a jogadora');
+
+  p.hp = 1000; p.inv = 0; p.dodge = 0;
+  p.x = 640; p.y = 300;
+  raul.x = 320; raul.y = 300;
+  raul.atkCd = 0; raul.atkWind = 0; raul.rLeapT = 0;
+  g.shockwaves.length = 0;
+  g.raulBegin(raul, 'leap');
+  let jumped = false;
+  for (let i = 0; i < 140; i++) {
+    g.updateRaul(raul, 1 / 60);
+    if (raul.rLeapT > 0) jumped = true;
+  }
+  if (!jumped) throw new Error('salto não iniciou');
+  if (raul.rLeapT > 0) throw new Error('salto não terminou');
+  if (g.shockwaves.length <= 0) throw new Error('salto não gerou onda');
+  if (p.hp >= 1000) throw new Error('salto não feriu a jogadora');
+  g.newGame(false);
+});
+
+check('Raul monstruoso enfurece uma vez sem acumular velocidade', () => {
+  g.newGame(false);
+  const f = g.__thayla.flags();
+  f.raul_done = false; f.raul_intro = true; f.raul_transformed = true; f.raul_fight = true;
+  g.loadRoom('terraco', { x: 400, y: 400 });
+  g.__thayla.setState('play');
+  const raul = g.__thayla.getRoom().enemies.find(e => e.type === 'raul');
+  const p = g.player;
+  p.maxhp = 1000; p.hp = 1000;
+  raul.hp = Math.ceil(raul.maxhp * 0.3);
+  const base = raul.speed;
+  g.updateRaul(raul, 1 / 60);
+  if (!raul.rEnraged) throw new Error('Raul não enfureceu');
+  const boosted = raul.speed;
+  if (boosted <= base) throw new Error('fúria não acelerou');
+  for (let i = 0; i < 30; i++) g.updateRaul(raul, 1 / 60);
+  if (Math.abs(raul.speed - boosted) > 0.001) throw new Error('velocidade da fúria acumulou');
+  g.newGame(false);
+});
+
+check('telegrafias do Raul renderizam nas duas fases', () => {
+  g.newGame(false);
+  const f = g.__thayla.flags();
+  f.raul_done = false; f.raul_intro = true; f.raul_transformed = true; f.raul_fight = true;
+  g.loadRoom('terraco', { x: 400, y: 400 });
+  g.__thayla.setState('play');
+  const raul = g.__thayla.getRoom().enemies.find(e => e.type === 'raul');
+  for (const kind of ['dash', 'volley', 'flask', 'slam', 'leap']) {
+    raul.rKind = kind;
+    raul.atkWind = 0.3;
+    raul.rWindMax = 0.3;
+    raul.rAim = 1;
+    raul.wind = kind === 'dash' ? 0.3 : 0;
+    g.render();
+  }
+  raul.rKind = ''; raul.atkWind = 0; raul.wind = 0;
+  raul.rLeapT = 0.2; raul.rLeapDur = 0.4; raul.rLeapTX = 500; raul.rLeapTY = 340;
+  raul.airOff = 24;
+  g.render();
+  raul.rLeapT = 0; raul.airOff = 0;
+  raul.rEnraged = true;
+  g.render();
+  g.newGame(false);
+});
+
+check('morte do Raul durante a transição não trava nem duplica o final', () => {
+  g.newGame(false);
+  const f = g.__thayla.flags();
+  f.raul_done = false; f.raul_intro = true; f.raul_transformed = false; f.raul_fight = true;
+  g.loadRoom('terraco', { x: 400, y: 400 });
+  g.__thayla.setState('play');
+  const raul = g.__thayla.getRoom().enemies.find(e => e.type === 'raul');
+  const p = g.player;
+  p.maxhp = 1000; p.hp = 1000;
+  raul.hp = Math.ceil(raul.maxhp * 0.5) + 1;
+  g.hurtEnemy(raul, 5, 1, 0);
+  if (!raul.transforming) throw new Error('transição não começou');
+
+  /* cenário extremo: ele morre no meio da transformação */
+  raul.invuln = false;
+  raul.hp = 0;
+  g.killEnemy(raul);
+  if (!raul.dead || !f.raul_done) throw new Error('morte na transição não concluiu');
+  if (raul.transforming || raul.invuln) throw new Error('estado da transição ficou preso');
+  const dlgBefore = g.dlg && g.dlg.lines;
+  g.defeatRaul(raul);
+  if (g.dlg && g.dlg.lines !== dlgBefore) throw new Error('derrota duplicou o diálogo');
+  for (let i = 0; i < 40 && g.__thayla.getState() === 'dialogue'; i++) {
+    press('KeyE'); step(1);
+  }
+  if (g.__thayla.getState() !== 'choice') throw new Error('escolha final não abriu: ' + g.__thayla.getState());
+  g.backToTitle();
+});
+
+check('morte na segunda forma limpa projéteis e poças', () => {
+  g.newGame(true);
+  const f = g.__thayla.flags();
+  f.raul_done = false; f.raul_intro = true; f.raul_transformed = true; f.raul_fight = true;
+  g.loadRoom('terraco', { x: 400, y: 400 });
+  g.__thayla.setState('play');
+  const raul = g.__thayla.getRoom().enemies.find(e => e.type === 'raul');
+  raul.hp = 10;
+  g.spawnAcidPool(raul.x, raul.y + 10);
+  g.ebullets.push({ x: raul.x, y: raul.y, vx: 10, vy: 0, r: 4, life: 2, dmg: 9 });
+  for (let i = 0; i < 60; i++) g.bullets.push({ x: raul.x, y: raul.y, vx: 40, vy: 0, life: 1, dmg: 50 });
+  g.updateBullets(1 / 60);
+  if (!raul.dead) throw new Error('Raul não morreu');
+  if (g.ebullets.length !== 0) throw new Error('projéteis inimigos não limparam');
+  if (g.acidPools.some(pp => pp.life > 0)) throw new Error('poças não limparam');
+  g.backToTitle();
+});
+
+check('luta final do Raul roda 900 quadros nas duas fases', () => {
+  for (const phase of [1, 2]) {
+    g.newGame(true);
+    const f = g.__thayla.flags();
+    f.raul_done = false; f.raul_intro = true; f.raul_transformed = phase === 2; f.raul_fight = true;
+    g.loadRoom('terraco', { x: 400, y: 400 });
+    g.__thayla.setState('play');
+    const p = g.player;
+    p.maxhp = 100000; p.hp = 100000; p.dead = false;
+    for (let i = 0; i < 900; i++) {
+      g.Input.down['KeyW'] = i % 70 < 18;
+      g.Input.down['KeyD'] = i % 55 < 22;
+      g.Input.down['KeyA'] = i % 90 < 16;
+      g.update(1 / 60);
+      g.render();
+      if (g.ebullets.length > 200) throw new Error('projéteis do Raul acumulando na fase ' + phase);
+      if (g.acidPools.length > 40) throw new Error('poças acumulando na fase ' + phase);
+      if (g.__thayla.getState() !== 'play') throw new Error('fase ' + phase + ' saiu do combate: ' + g.__thayla.getState());
+    }
+    g.Input.down['KeyW'] = false; g.Input.down['KeyD'] = false; g.Input.down['KeyA'] = false;
+  }
   g.newGame(false);
 });
 

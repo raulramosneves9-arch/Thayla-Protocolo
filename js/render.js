@@ -471,6 +471,80 @@ function drawEnemies(g) {
       }
     }
 
+    /* telegrafias do Raul (duas fases) */
+    if (e.type === 'raul') {
+      if (e.wind > 0) {
+        var da = e.rKind === 'dash' ? e.rAim : e.aim;
+        g.globalAlpha = 0.36 + 0.24 * Math.sin(tGlobal * 26);
+        g.strokeStyle = '#ff8a6a'; g.lineWidth = 1.4;
+        g.setLineDash([6, 4]);
+        g.beginPath();
+        g.moveTo(e.x, e.y - 4);
+        g.lineTo(e.x + Math.cos(da) * 118, e.y - 4 + Math.sin(da) * 118);
+        g.stroke();
+        g.setLineDash([]);
+        g.globalAlpha = 1;
+      }
+      if (e.atkWind > 0 && e.rKind) {
+        var rp = 1 - clamp(e.atkWind / Math.max(0.01, e.rWindMax || 0.56), 0, 1);
+        if (e.rKind === 'volley') {
+          g.globalAlpha = 0.36 + 0.2 * Math.sin(tGlobal * 24);
+          g.strokeStyle = '#c8f06a'; g.lineWidth = 1;
+          for (var rv = -1; rv <= 1; rv++) {
+            var rva = e.rAim + rv * 0.22;
+            g.beginPath();
+            g.moveTo(e.x + Math.cos(rva) * 16, e.y - 2 + Math.sin(rva) * 16);
+            g.lineTo(e.x + Math.cos(rva) * 64, e.y - 2 + Math.sin(rva) * 64);
+            g.stroke();
+          }
+          g.globalAlpha = 1;
+        } else if (e.rKind === 'flask') {
+          g.globalAlpha = 0.18 + 0.18 * Math.sin(tGlobal * 18);
+          g.fillStyle = 'rgba(150,220,90,0.22)';
+          g.beginPath(); g.ellipse(e.rTX, e.rTY, 17 + rp * 8, 10 + rp * 5, 0, 0, TAU); g.fill();
+          g.strokeStyle = '#c8f06a'; g.lineWidth = 1.4;
+          g.beginPath(); g.ellipse(e.rTX, e.rTY, 17 + rp * 8, 10 + rp * 5, 0, 0, TAU); g.stroke();
+          g.globalAlpha = 0.5;
+          g.setLineDash([4, 5]);
+          g.beginPath(); g.moveTo(e.x, e.y - 4); g.lineTo(e.rTX, e.rTY); g.stroke();
+          g.setLineDash([]);
+          g.globalAlpha = 1;
+        } else if (e.rKind === 'slam') {
+          var sr = (e.rEnraged ? 96 : 86);
+          g.globalAlpha = 0.14 + 0.16 * Math.sin(tGlobal * 16);
+          g.fillStyle = 'rgba(200,90,70,0.22)';
+          g.beginPath(); g.arc(e.x, e.y + 4, sr * rp, 0, TAU); g.fill();
+          g.strokeStyle = '#ff8a6a'; g.lineWidth = 1.8;
+          g.beginPath(); g.arc(e.x, e.y + 4, sr, 0, TAU); g.stroke();
+          g.globalAlpha = 1;
+        } else if (e.rKind === 'leap') {
+          g.globalAlpha = 0.18 + 0.2 * Math.sin(tGlobal * 16);
+          g.strokeStyle = '#ff8a6a'; g.lineWidth = 1.6;
+          g.beginPath(); g.ellipse(player.x, player.y + 4, 28 + rp * 8, 13 + rp * 4, 0, 0, TAU); g.stroke();
+          g.globalAlpha = 0.5;
+          g.setLineDash([4, 5]);
+          g.beginPath(); g.moveTo(e.x, e.y - 4); g.lineTo(player.x, player.y); g.stroke();
+          g.setLineDash([]);
+          g.globalAlpha = 1;
+        }
+      }
+      if (e.rLeapT > 0) {
+        var rlk = 1 - clamp(e.rLeapT / Math.max(0.01, e.rLeapDur), 0, 1);
+        g.globalAlpha = 0.2 + rlk * 0.5;
+        g.fillStyle = 'rgba(220,110,80,0.22)';
+        g.beginPath(); g.ellipse(e.rLeapTX, e.rLeapTY + 4, 32, 15, 0, 0, TAU); g.fill();
+        g.strokeStyle = '#ff8a6a'; g.lineWidth = 2;
+        g.beginPath(); g.arc(e.rLeapTX, e.rLeapTY + 4, 34, 0, TAU); g.stroke();
+        g.globalAlpha = 1;
+      }
+      if (e.rEnraged) {
+        g.globalAlpha = 0.12 + 0.08 * Math.sin(tGlobal * 9);
+        g.strokeStyle = '#ff6a4a'; g.lineWidth = 2;
+        g.beginPath(); g.arc(e.x, e.y - 2, e.hw + 12 + Math.sin(tGlobal * 7) * 3, 0, TAU); g.stroke();
+        g.globalAlpha = 1;
+      }
+    }
+
     /* aviso do golpe de rabo */
     if (e.type === 'chimera' && e.tailWind > 0) {
       g.globalAlpha = 0.2 + 0.2 * Math.sin(tGlobal * 30);
@@ -494,9 +568,11 @@ function drawEnemies(g) {
         if (bossChimera) {
           text(g, 'QUIMERA MUTANTE', bx + bw / 2, by - 5, 5.4, '#e8a0a0', 'center', true);
         } else if (e.type === 'raul') {
-          text(g, e.form === 'monster' ? 'RAUL — MUTANTE' : 'RAUL', bx + bw / 2, by - 4, 5.2, '#d8b060', 'center', true);
+          var raulLabel = e.rEnraged ? 'RAUL — FÚRIA' : (e.form === 'monster' ? 'RAUL — MUTANTE' : 'RAUL');
+          text(g, raulLabel, bx + bw / 2, by - 4, 5.2,
+            e.rEnraged ? '#e0a0f0' : '#d8b060', 'center', true);
         } else if (e.type === 'queen') {
-          text(g, e.qEnraged ? 'RAINHA DO NINHO — FÚRIA' : 'RAINHA DO NINHO',
+          text(g, e.qEnraged ? 'RAINHA FURIOSA' : 'RAINHA DO NINHO',
             bx + bw / 2, by - 4, 5.2, e.qEnraged ? '#e0a0f0' : '#d8b8e8', 'center', true);
         }
       }

@@ -141,7 +141,12 @@ function makeEnemy(type, x, y, uid, mutateChance) {
     leapSX: 0, leapSY: 0, leapTX: 0, leapTY: 0, airOff: 0,
     mutateChance: mutateChance === undefined ? (type === 'brute' ? 0.4 : 0) : mutateChance,
     transformPending: false, transformT: 0, transformed: false, charging: false,
-    form: 'human', transforming: false,
+    form: 'human', transforming: false, defeated: false,
+    rKind: '', rSeq: 0, rAim: 0, rWindMax: 0, rTX: 0, rTY: 0,
+    rFlaskCd: rand(4.5, 6.5), rSlamCd: rand(5.5, 7.5), rLeapCd: rand(6.0, 8.0),
+    rBackCd: rand(2.5, 4.0), rBackT: 0, rBackDir: 0,
+    rLeapT: 0, rLeapDur: 0.55, rLeapSX: 0, rLeapSY: 0, rLeapTX: 0, rLeapTY: 0,
+    rEnraged: false,
     bulletDodges: type === 'walker' ? 2 : 0, dodgeT: 0, dodgeDir: 0,
     fuseT: 0, fuseMax: 0.55, exploded: false, volley: 0
   };
@@ -656,6 +661,16 @@ function applyRaulMonster(e, silent) {
   e.speed = 66;
   e.dmg = 24;
   e.reach = 23;
+  e.rKind = '';
+  e.rSeq = 0;
+  e.rAim = 0;
+  e.rEnraged = false;
+  e.rLeapT = 0;
+  e.rBackT = 0;
+  e.airOff = 0;
+  e.rSlamCd = rand(3.5, 5.0);
+  e.rLeapCd = rand(4.5, 6.0);
+  e.rBackCd = rand(2.0, 3.2);
   if (!silent) {
     e.flash = 0.5;
     e.atkCd = 0.8;
@@ -664,7 +679,7 @@ function applyRaulMonster(e, silent) {
 }
 
 function maybeTransformRaul(e) {
-  if (flags.raul_transformed) return;
+  if (!e || e.dead || e.defeated || flags.raul_transformed || flags.raul_done) return;
   flags.raul_transformed = true;
   flags.raul_fight = false;
   e.transforming = true;
@@ -674,6 +689,11 @@ function maybeTransformRaul(e) {
   e.invuln = true;
   e.dash = 0;
   e.wind = 0;
+  e.atkWind = 0;
+  e.rKind = '';
+  e.rBackT = 0;
+  e.rLeapT = 0;
+  e.airOff = 0;
   e.moving = false;
   Sfx.mutate();
   bloodBurst(e.x, e.y, 8, '#784078');
@@ -710,8 +730,11 @@ function updateRaulTransform(e, dt) {
     e.transforming = false;
     e.invuln = false;
     e.flash = 0.25;
+    if (e.dead || e.defeated || flags.raul_done) return;
     e.atkCd = 0.9;
     e.acidCd = 2.4;
+    e.rSlamCd = Math.max(e.rSlamCd, 2.0);
+    e.rLeapCd = Math.max(e.rLeapCd, 2.6);
     flags.raul_fight = true;
     dialogueStart(LORE.dialogue.raul_transform, function () {
       flags.raul_fight = true;
@@ -852,16 +875,28 @@ function transformBrute(e, silent) {
 }
 
 function defeatRaul(e) {
+  if (!e || e.defeated || flags.raul_done) return;
+  e.defeated = true;
   e.hp = 0;
   e.dead = true;
   e.kneeling = true;
   e.deadT = 0;
   e.form = 'human';
   e.transformed = false;
+  e.transforming = false;
+  e.invuln = false;
+  e.dash = 0;
+  e.wind = 0;
+  e.atkWind = 0;
+  e.rKind = '';
+  e.rBackT = 0;
+  e.rLeapT = 0;
+  e.airOff = 0;
   flags.raul_done = true;
   flags.raul_fight = false;
   flags.raul_transformed = false;
   ebullets.length = 0;
+  for (var pi = 0; pi < acidPools.length; pi++) acidPools[pi].life = 0;
   /* não zera o array de balas durante a iteração de updateBullets:
      marca cada projétil para ser removido com segurança no mesmo quadro */
   for (var i = 0; i < bullets.length; i++) bullets[i].life = 0;
@@ -1649,60 +1684,321 @@ function updateQueen(e, dt) {
   }
 }
 
-function raulSpit(e) {
-  Sfx.acid();
-  for (var i = -1; i <= 1; i++) {
-    var a = e.aim + i * 0.16;
-    ebullets.push({
-      x: e.x + Math.cos(a) * 12, y: e.y + Math.sin(a) * 12,
-      vx: Math.cos(a) * 130, vy: Math.sin(a) * 130, r: 3.5, life: 3
-    });
+function raulBegin(e, kind) {
+  var hard = !!thaylaMode;
+  var monster = e.form === 'monster';
+  var enraged = !!e.rEnraged;
+  e.rKind = kind;
+
+  if (kind === 'dash') {
+    /* trava a direção no início: a telegrafia mostra exatamente onde ele vai passar */
+    e.rAim = Math.atan2(player.y - e.y, player.x - e.x);
+    e.wind = monster ? (hard ? 0.26 : 0.34) : (hard ? 0.36 : 0.46);
+    if (enraged) e.wind *= 0.82;
+    e.atkCd = monster ? 2.1 : 2.7;
+    Sfx.growl();
+  } else if (kind === 'volley') {
+    e.rAim = Math.atan2(player.y - e.y, player.x - e.x);
+    e.atkWind = monster ? (hard ? 0.32 : 0.42) : (hard ? 0.44 : 0.54);
+    if (enraged) e.atkWind *= 0.82;
+    e.rWindMax = e.atkWind;
+    e.acidCd = monster ? (hard ? 2.4 : 3.2) : (hard ? 3.4 : 4.4);
+    e.atkCd = monster ? 0.45 : 0.6;
+    Sfx.spitCharge();
+  } else if (kind === 'flask') {
+    var spot = freeSpotNear(player.x + rand(-18, 18), player.y + rand(-16, 16), 14);
+    e.rTX = spot.x;
+    e.rTY = spot.y;
+    e.atkWind = hard ? 0.42 : 0.56;
+    e.rWindMax = e.atkWind;
+    e.rFlaskCd = hard ? 4.8 : 6.2;
+    e.atkCd = 0.55;
+    Sfx.spitCharge();
+  } else if (kind === 'slam') {
+    e.atkWind = hard ? 0.44 : 0.58;
+    if (enraged) e.atkWind *= 0.85;
+    e.rWindMax = e.atkWind;
+    e.rSlamCd = hard ? 4.8 : 6.4;
+    e.atkCd = 0.6;
+    Sfx.growl();
+  } else if (kind === 'leap') {
+    e.atkWind = hard ? 0.46 : 0.60;
+    if (enraged) e.atkWind *= 0.85;
+    e.rWindMax = e.atkWind;
+    e.rLeapCd = hard ? 5.6 : 7.6;
+    e.atkCd = 0.7;
+    Sfx.growl();
   }
 }
 
+function raulGlob(e, tx, ty) {
+  var monster = e.form === 'monster';
+  var hard = !!thaylaMode;
+  var spot = freeSpotNear(tx, ty, 12);
+  var d = dist(e.x, e.y, spot.x, spot.y);
+  ebullets.push({
+    kind: 'glob', x: e.x, y: e.y - 2, sx: e.x, sy: e.y - 2,
+    tx: spot.x, ty: spot.y, t: 0, dur: clamp(d / 170, 0.45, 0.95), h: 0,
+    r: monster ? 6.5 : 5.5, life: 3,
+    dmg: monster ? (hard ? 18 : 14) : (hard ? 12 : 9)
+  });
+}
+
+function raulSpit(e) {
+  Sfx.acid();
+  var hard = !!thaylaMode;
+  var monster = e.form === 'monster';
+  var enraged = !!e.rEnraged;
+  var shots = monster ? (hard ? 6 : 4) + (enraged ? 1 : 0) : (hard ? 4 : 3);
+  var spread = monster ? 0.14 : 0.17;
+  var sp = monster ? (hard ? 176 : 152) : (hard ? 150 : 132);
+  var aim = e.rKind === 'volley' ? e.rAim : e.aim;
+  var dmg = monster ? (hard ? 16 : 13) : (hard ? 11 : 9);
+
+  for (var i = 0; i < shots; i++) {
+    var a = aim + (i - (shots - 1) / 2) * spread;
+    ebullets.push({
+      x: e.x + Math.cos(a) * 12, y: e.y - 2 + Math.sin(a) * 12,
+      vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
+      r: 3.5, life: 3, dmg: dmg, kind: 'bile'
+    });
+  }
+
+  /* na fúria, o mutante também arremessa frascos que deixam poça */
+  if (monster && enraged) {
+    raulGlob(e, player.x + rand(-16, 16), player.y + rand(-14, 14));
+    if (hard) raulGlob(e, player.x + rand(-30, 30), player.y + rand(-26, 26));
+  }
+}
+
+function raulFlaskFire(e) {
+  var hard = !!thaylaMode;
+  var count = hard ? 2 : 1;
+  raulGlob(e, e.rTX, e.rTY);
+  if (count > 1) raulGlob(e, player.x + rand(-24, 24), player.y + rand(-20, 20));
+  Sfx.spit();
+}
+
+function raulSlam(e) {
+  var hard = !!thaylaMode;
+  var enraged = !!e.rEnraged;
+  var radius = enraged ? 96 : 86;
+  var dmg = enraged ? (hard ? 30 : 24) : (hard ? 26 : 20);
+
+  Sfx.boom();
+  shake = Math.max(shake, enraged ? 12 : 10);
+  shockwaves.push({
+    x: e.x, y: e.y, r: 8, max: radius + 8,
+    life: 0.5, maxLife: 0.5, c: '#c86a5a'
+  });
+  for (var i = 0; i < 24; i++) {
+    var a = i * TAU / 24 + rand(-0.1, 0.1);
+    parts.push({
+      x: e.x, y: e.y + 4,
+      vx: Math.cos(a) * rand(50, 140), vy: Math.sin(a) * rand(16, 54),
+      life: rand(0.28, 0.62), max: 0.62, r: rand(1, 2.4),
+      c: pick(['#5a2a62', '#7a3352', '#3a2040']), grav: 110, shape: 'dot'
+    });
+  }
+  if (dist(e.x, e.y, player.x, player.y) < radius + player.hw) {
+    damagePlayer(dmg, e.x, e.y);
+  }
+  e.atkCd = enraged ? 0.45 : 0.75;
+}
+
+function raulLeapStart(e) {
+  var hard = !!thaylaMode;
+  e.rLeapSX = e.x;
+  e.rLeapSY = e.y;
+  var spot = chimeraLandingSpot();
+  e.rLeapTX = spot.x;
+  e.rLeapTY = spot.y;
+  e.rLeapDur = e.rEnraged ? (hard ? 0.34 : 0.40) : (hard ? 0.40 : 0.48);
+  e.rLeapT = e.rLeapDur;
+  e.airOff = 0;
+  e.rKind = '';
+  e.atkWind = 0;
+  Sfx.roar();
+  shake = Math.max(shake, 4);
+}
+
+function raulLeapLand(e) {
+  var hard = !!thaylaMode;
+  var enraged = !!e.rEnraged;
+  var radius = enraged ? 72 : 62;
+  var dmg = enraged ? (hard ? 30 : 24) : (hard ? 24 : 19);
+
+  e.airOff = 0;
+  e.rLeapT = 0;
+  Sfx.boom();
+  shake = Math.max(shake, enraged ? 11 : 9);
+  shockwaves.push({
+    x: e.x, y: e.y, r: 6, max: radius + 8,
+    life: 0.42, maxLife: 0.42, c: '#c86a5a'
+  });
+  for (var i = 0; i < 18; i++) {
+    var a = i * TAU / 18 + rand(-0.12, 0.12);
+    parts.push({
+      x: e.x, y: e.y + 3,
+      vx: Math.cos(a) * rand(40, 120), vy: Math.sin(a) * rand(14, 44),
+      life: rand(0.26, 0.56), max: 0.56, r: rand(1, 2.2),
+      c: pick(['#5a2a62', '#7a3352', '#3a2040']), grav: 110, shape: 'dot'
+    });
+  }
+  if (dist(e.x, e.y, player.x, player.y) < radius + player.hw) {
+    damagePlayer(dmg, e.x, e.y);
+  }
+  e.atkCd = enraged ? 0.5 : 0.85;
+}
+
 function updateRaul(e, dt) {
-  if (!flags.raul_fight) { e.moving = false; return; }
+  if (!flags.raul_fight) { e.moving = false; e.airOff = 0; return; }
+  var hard = !!thaylaMode;
   var monster = e.form === 'monster';
   var d = dist(e.x, e.y, player.x, player.y);
-  e.moving = d > 46 || e.dash > 0 || e.wind > 0;
   e.atkCd = Math.max(0, e.atkCd - dt);
-  e.touchCd = Math.max(0, e.touchCd - dt);
   e.acidCd -= dt;
+  e.rFlaskCd -= dt;
+  e.rSlamCd -= dt;
+  e.rLeapCd -= dt;
+  e.rBackCd = Math.max(0, e.rBackCd - dt);
+
+  /* segunda explosão de fúria, só na forma monstruosa */
+  if (monster && !e.rEnraged && e.hp <= e.maxhp * 0.35) {
+    e.rEnraged = true;
+    e.speed *= hard ? 1.32 : 1.20;
+    e.atkCd = 0;
+    e.acidCd = Math.min(e.acidCd, 0.8);
+    e.rSlamCd = Math.min(e.rSlamCd, 1.2);
+    e.rLeapCd = Math.min(e.rLeapCd, 1.2);
+    Sfx.roar();
+    shake = Math.max(shake, 8);
+    showToast('RAUL PERDEU O CONTROLE');
+    for (var ri = 0; ri < 20; ri++) {
+      var ra = ri * TAU / 20;
+      parts.push({
+        x: e.x, y: e.y - 6,
+        vx: Math.cos(ra) * rand(40, 110), vy: Math.sin(ra) * rand(18, 64),
+        life: rand(0.32, 0.68), max: 0.68, r: rand(1, 2.2),
+        c: pick(['#c23856', '#e05a2a', '#7a3352']), grav: 40, shape: 'dot'
+      });
+    }
+  }
+
+  /* salto em arco até o ponto marcado */
+  if (e.rLeapT > 0) {
+    e.rLeapT = Math.max(0, e.rLeapT - dt);
+    var prog = 1 - e.rLeapT / Math.max(0.01, e.rLeapDur);
+    e.x = e.rLeapSX + (e.rLeapTX - e.rLeapSX) * prog;
+    e.y = e.rLeapSY + (e.rLeapTY - e.rLeapSY) * prog;
+    e.airOff = Math.sin(Math.PI * clamp(prog, 0, 1)) * (e.rEnraged ? 58 : 50);
+    e.moving = true;
+    if (e.rLeapT <= 0) {
+      e.x = e.rLeapTX;
+      e.y = e.rLeapTY;
+      raulLeapLand(e);
+    }
+    return;
+  }
 
   if (e.dash > 0) {
     e.dash -= dt;
-    moveWithCollision(e, Math.cos(e.dashDir) * (monster ? 300 : 240) * dt,
-      Math.sin(e.dashDir) * (monster ? 300 : 240) * dt);
+    moveWithCollision(e, Math.cos(e.dashDir) * (monster ? 320 : 250) * dt,
+      Math.sin(e.dashDir) * (monster ? 320 : 250) * dt);
     if (d < e.reach + 5 && e.touchCd <= 0) {
-      damagePlayer(monster ? 24 : 18, e.x, e.y);
-      e.touchCd = monster ? 0.65 : 0.8;
+      damagePlayer(e.dmg + (hard ? 2 : 0), e.x, e.y);
+      e.touchCd = monster ? 0.7 : 0.9;
     }
     return;
   }
   if (e.wind > 0) {
     e.wind -= dt;
+    e.moving = false;
     if (e.wind <= 0) {
-      e.dash = monster ? 0.4 : 0.32;
-      e.dashDir = e.aim;
+      e.dash = monster ? (e.rEnraged ? 0.44 : 0.4) : 0.34;
+      e.dashDir = e.rAim;
+      e.rKind = '';
       Sfx.roar();
     }
     return;
   }
+  if (e.atkWind > 0) {
+    e.atkWind -= dt;
+    e.moving = false;
+    if (e.atkWind <= 0) {
+      var kind = e.rKind;
+      e.atkWind = 0;
+      if (kind === 'volley') { raulSpit(e); e.rKind = ''; }
+      else if (kind === 'flask') { raulFlaskFire(e); e.rKind = ''; }
+      else if (kind === 'slam') { e.rKind = ''; raulSlam(e); }
+      else if (kind === 'leap') { raulLeapStart(e); }
+      else e.rKind = '';
+    }
+    return;
+  }
 
-  if (d > 46) moveWithCollision(e, Math.cos(e.aim) * e.speed * dt, Math.sin(e.aim) * e.speed * dt);
-  else if (d < 28) moveWithCollision(e, -Math.cos(e.aim) * e.speed * 0.5 * dt, -Math.sin(e.aim) * e.speed * 0.5 * dt);
+  /* recuo tático quando a jogadora cola nele */
+  if (d < (monster ? 46 : 56) && e.rBackCd <= 0 && e.atkCd <= 0) {
+    e.rBackT = monster ? 0.18 : 0.20;
+    e.rBackDir = e.aim + Math.PI;
+    e.rBackCd = hard ? 2.4 : 3.6;
+    e.rKind = '';
+    Sfx.knife();
+    for (var bp = 0; bp < 7; bp++) {
+      parts.push({
+        x: e.x, y: e.y + rand(-2, 6),
+        vx: -Math.cos(e.rBackDir) * rand(20, 60) + rand(-12, 12),
+        vy: -Math.sin(e.rBackDir) * rand(8, 26),
+        life: rand(0.18, 0.36), max: 0.36, r: rand(0.8, 1.6),
+        c: pick(['#9a968c', '#d2cec0', '#5a5660']), grav: 0, shape: 'dot'
+      });
+    }
+    return;
+  }
+  if (e.rBackT > 0) {
+    e.rBackT = Math.max(0, e.rBackT - dt);
+    e.moving = true;
+    moveWithCollision(e, Math.cos(e.rBackDir) * e.speed * 2.8 * dt,
+      Math.sin(e.rBackDir) * e.speed * 2.8 * dt);
+    if (e.rBackT <= 0) {
+      e.atkCd = Math.min(e.atkCd, 0.3);
+      e.acidCd = Math.min(e.acidCd, 1.0);
+    }
+    return;
+  }
+
+  var stop = monster ? 52 : 44;
+  e.moving = d > stop;
+  if (d > stop) {
+    moveWithCollision(e, Math.cos(e.aim) * e.speed * dt, Math.sin(e.aim) * e.speed * dt);
+  } else if (d < (monster ? 30 : 26)) {
+    moveWithCollision(e, -Math.cos(e.aim) * e.speed * 0.5 * dt, -Math.sin(e.aim) * e.speed * 0.5 * dt);
+  }
 
   if (d < e.reach + 2 && e.touchCd <= 0) {
-    damagePlayer(monster ? 20 : 14, e.x, e.y);
-    e.touchCd = monster ? 0.75 : 0.9;
+    damagePlayer(e.dmg + (hard ? 2 : 0), e.x, e.y);
+    e.touchCd = monster ? 0.85 : 1.0;
   }
-  if (e.atkCd <= 0 && d < 240) {
-    e.wind = monster ? 0.34 : 0.45;
-    e.atkCd = monster ? 1.9 : 2.4;
-  }
-  if (e.acidCd <= 0) {
-    e.acidCd = monster ? 3.2 : 4.5;
-    raulSpit(e);
+
+  if (e.atkCd > 0) return;
+
+  var los = hasLineOfSight(e.x, e.y, player.x, player.y);
+  var ready = {};
+  if (los && d > 38 && d < 280) ready.dash = true;
+  if (los && d < 340 && e.acidCd <= 0) ready.volley = true;
+  if (!monster && los && d < 340 && e.rFlaskCd <= 0) ready.flask = true;
+  if (monster && d < 120 && e.rSlamCd <= 0) ready.slam = true;
+  if (monster && los && d > 112 && d < 360 && e.rLeapCd <= 0) ready.leap = true;
+
+  var order = monster
+    ? (e.rEnraged ? ['leap', 'slam', 'dash', 'volley'] : ['dash', 'slam', 'volley', 'leap'])
+    : ['dash', 'volley', 'flask'];
+  for (var oi = 0; oi < order.length; oi++) {
+    var key = order[(e.rSeq + oi) % order.length];
+    if (!ready[key]) continue;
+    e.rSeq = (e.rSeq + oi + 1) % order.length;
+    raulBegin(e, key);
+    return;
   }
 }
 
@@ -1807,7 +2103,8 @@ function updateEbullets(dt) {
     b.life -= dt;
 
     if (pointInSolid(b.x, b.y) || b.life <= 0) {
-      acidSplash(b.x, b.y);
+      if (b.kind === 'web') webSplat(b.x, b.y);
+      else acidSplash(b.x, b.y);
       ebullets.splice(i, 1);
       continue;
     }
@@ -2680,9 +2977,19 @@ function frame(ts) {
   if (!isFinite(dt) || dt <= 0) dt = 0.016;
   dt = Math.min(dt, 0.05);
 
-  Input.sync();
-  update(dt);
-  render();
+  /* uma exceção isolada não pode parar o laço e congelar o jogo */
+  try {
+    Input.sync();
+    update(dt);
+    render();
+  } catch (err) {
+    if (!window.__thaylaLastError) {
+      window.__thaylaLastError = err;
+      if (window.console && console.error) {
+        console.error('Erro recuperado no laço do jogo:', err);
+      }
+    }
+  }
   Input.endFrame();
   requestAnimationFrame(frame);
 }
