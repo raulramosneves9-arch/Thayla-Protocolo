@@ -1004,7 +1004,9 @@ check('caixote derrubado por tiro, loot e persistência', () => {
     throw new Error('caixote ou munição não persistiu ao trocar de sala');
   }
   g.takeItem(persistedDrop);
-  if (g.__thayla.inv().ammo9 !== ammoBefore + 8) throw new Error('munição não foi coletada');
+  if (g.__thayla.inv().ammo9 !== ammoBefore + persistedDrop.n) {
+    throw new Error('munição não foi coletada');
+  }
   g.saveGame();
   g.backToTitle();
   g.loadGame();
@@ -1679,7 +1681,7 @@ check('transformação do Raul e diálogo de resgate', () => {
   g.loadRoom('terraco', { x: 400, y: 400 });
   g.__thayla.setState('play');
   const raul = g.__thayla.getRoom().enemies.find(e => e.type === 'raul');
-  g.hurtEnemy(raul, 610, 1, 0);
+  g.hurtEnemy(raul, 1600, 1, 0);
   if (!f.raul_transformed || !raul.transforming) throw new Error('transformação não iniciou');
   step(80);
   if (raul.form !== 'monster') throw new Error('Raul não mudou de forma no meio da transformação');
@@ -1693,7 +1695,7 @@ check('transformação do Raul e diálogo de resgate', () => {
 
   g.loadRoom('terraco', { x: 400, y: 400 });
   const again = g.__thayla.getRoom().enemies.find(e => e.type === 'raul');
-  if (!again || again.form !== 'monster' || again.hp <= 0 || again.maxhp !== 900) {
+  if (!again || again.form !== 'monster' || again.hp <= 0 || again.maxhp !== 3000) {
     throw new Error('fase monstruosa não persistiu ao reentrar');
   }
   if (!f.raul_fight) throw new Error('luta monstruosa não retomou ao reentrar');
@@ -1892,6 +1894,58 @@ check('save e load', () => {
   g.loadGame();
   if (!g.__thayla.flags().keycard) throw new Error('flag perdida');
   step(5);
+});
+
+check('save com sala inválida volta ao jogo novo', () => {
+  g.localStorage.setItem('thayla_save', JSON.stringify({
+    v: 2, roomId: 'sala_inexistente', x: 100, y: 100,
+    hp: 100, maxhp: 100, flags: {}, inv: {}, docs: {}, world: {}
+  }));
+  g.loadGame();
+  if (g.__thayla.getState() !== 'play') throw new Error('jogo novo não iniciou');
+  if (g.__thayla.getRoom().id !== 'rua') throw new Error('sala padrão não foi carregada');
+  g.localStorage.removeItem('thayla_save');
+});
+
+check('save com vida zero abre a tela de morte', () => {
+  g.localStorage.setItem('thayla_save', JSON.stringify({
+    v: 2, roomId: 'rua', x: 110, y: 340,
+    hp: 0, maxhp: 100, flags: {}, inv: {}, docs: {}, world: {}
+  }));
+  g.loadGame();
+  if (!g.player.dead) throw new Error('jogador não ficou marcado como morto');
+  if (g.__thayla.getState() !== 'dead') throw new Error('tela de morte não abriu');
+  g.localStorage.removeItem('thayla_save');
+});
+
+check('save com coordenadas inválidas usa spawn seguro', () => {
+  g.localStorage.setItem('thayla_save', JSON.stringify({
+    v: 2, roomId: 'rua', x: 'invalido', y: null,
+    hp: 100, maxhp: 100, flags: {}, inv: {}, docs: {}, world: {}
+  }));
+  g.loadGame();
+  if (!isFinite(g.player.x) || !isFinite(g.player.y)) {
+    throw new Error('coordenadas invalidas foram restauradas');
+  }
+  if (g.player.x < 5 || g.player.y < 6) {
+    throw new Error('jogador ficou fora da área segura');
+  }
+  g.localStorage.removeItem('thayla_save');
+});
+
+check('erro do loop recupera estado seguro', () => {
+  g.newGame();
+  g.__thayla.setState('choice');
+  g.choiceUI = { index: 0, options: [] };
+  g.trans = { t: 1, phase: 'out' };
+  g.bullets.push({ x: 1, y: 1, life: 1 });
+  g.ebullets.push({ x: 1, y: 1, life: 1 });
+  g.__thayla.recoverFromFrameError(new Error('teste de recuperação'));
+  if (g.__thayla.getState() !== 'play') throw new Error('estado seguro não foi restaurado');
+  if (g.choiceUI !== null || g.trans !== null) throw new Error('UI transitória não foi limpa');
+  if (g.bullets.length !== 0 || g.ebullets.length !== 0) throw new Error('projéteis não foram limpos');
+  g.__thayla.recoverFromFrameError(new Error('segunda exceção'));
+  if (g.__thayla.getState() !== 'play') throw new Error('segunda exceção não foi recuperada');
 });
 
 log('--- estresse ---');

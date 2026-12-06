@@ -327,9 +327,11 @@ function loadRoom(id, pos) {
   if (!baseCache[id]) baseCache[id] = Art.buildBase(room);
   room.base = baseCache[id];
 
-  var start = pos || def.spawn || { x: def.w / 2, y: def.h / 2 };
-  player.x = start.x;
-  player.y = start.y;
+  var fallback = def.spawn || { x: def.w / 2, y: def.h / 2 };
+  var start = pos && typeof pos.x === 'number' && isFinite(pos.x) &&
+    typeof pos.y === 'number' && isFinite(pos.y) ? pos : fallback;
+  player.x = clamp(start.x, player.hw, def.w - player.hw);
+  player.y = clamp(start.y, player.hh, def.h - player.hh);
   player.dodge = 0;
   player.pullT = 0;
   player.slowT = 0;
@@ -2620,7 +2622,10 @@ function takeItem(it) {
   var idx = room.items.indexOf(it);
   if (idx >= 0) room.items.splice(idx, 1);
 
-  if (it.uid === 'core_drop') flags.core_taken = true;
+  if (it.uid === 'core_drop') {
+    flags.core_taken = true;
+    if (ws) ws.taken[it.uid] = true;
+  }
   else if (it.uid && ws) ws.taken[it.uid] = true;
 
   if (it.t === 'ammo9') {
@@ -2666,6 +2671,10 @@ function takeItem(it) {
       Sfx.pickup();
       showToast('SORO DA QUIMERA · +20 VIDA MÁX · +24 MUNIÇÃO · +6 CARTUCHOS · +1 ERVA');
     }
+  } else if (it.t === 'core') {
+    giveKey('core');
+    Sfx.key();
+    showToast('OBTEVE: NÚCLEO DA RAINHA');
   } else {
     giveKey(it.t);
     Sfx.key();
@@ -2766,6 +2775,10 @@ function loadGame() {
     if (!raw) { newGame(); return; }
     var data = JSON.parse(raw);
     if ((data.v || 1) < 2) migrateLegacyDelegacia(data);
+    if (typeof data.roomId !== 'string' || !ROOMS[data.roomId]) {
+      newGame();
+      return;
+    }
 
     flags = data.flags || {};
     inv = normalizeInventory(data.inv);
@@ -2773,16 +2786,23 @@ function loadGame() {
     docs = data.docs || {};
     visitedRooms = data.visitedRooms || {};
     pauseUI = null;
-    player.maxhp = data.maxhp || 100;
-    player.hp = data.hp || player.maxhp;
+    player.maxhp = (typeof data.maxhp === 'number' && isFinite(data.maxhp) && data.maxhp > 0)
+      ? data.maxhp : 100;
+    player.hp = (typeof data.hp === 'number' && isFinite(data.hp))
+      ? clamp(data.hp, 0, player.maxhp) : player.maxhp;
     objective = data.objective || LORE.objectives.start;
-    player.dead = false;
+    player.dead = player.hp <= 0;
     setMounted(!!data.mounted && !!flags.mount, true);
 
     world = data.world || {};
     baseCache = {};
     state = 'play';
     loadRoom(data.roomId, { x: data.x, y: data.y });
+    if (player.dead) {
+      dlg = null;
+      trans = null;
+      state = 'dead';
+    }
     fadeA = 1;
     Sfx.ui();
   } catch (e) {
@@ -3112,6 +3132,39 @@ function update(dt) {
 
 var lastTs = 0;
 
+function recoverFromFrameError(err) {
+  if (!window.__thaylaLastError && window.console && console.error) {
+    console.error('Erro recuperado no laço do jogo:', err);
+  }
+  window.__thaylaLastError = err;
+
+  trans = null;
+  fadeA = 0;
+  dlg = null;
+  doc = null;
+  keypadUI = null;
+  choiceUI = null;
+  pauseUI = null;
+  ending = null;
+  letter = null;
+  nearest = null;
+  bullets.length = 0;
+  ebullets.length = 0;
+  acidPools.length = 0;
+  shockwaves.length = 0;
+
+  if (!room || !roomId || !ROOMS[roomId]) {
+    backToTitle();
+  } else if (player.hp <= 0) {
+    player.hp = 0;
+    player.dead = true;
+    state = 'dead';
+  } else {
+    player.dead = false;
+    state = 'play';
+  }
+}
+
 function frame(ts) {
   if (!lastTs) lastTs = ts;
   var dt = (ts - lastTs) / 1000;
@@ -3125,12 +3178,7 @@ function frame(ts) {
     update(dt);
     render();
   } catch (err) {
-    if (!window.__thaylaLastError) {
-      window.__thaylaLastError = err;
-      if (window.console && console.error) {
-        console.error('Erro recuperado no laço do jogo:', err);
-      }
-    }
+    recoverFromFrameError(err);
   }
   Input.endFrame();
   requestAnimationFrame(frame);
@@ -3157,6 +3205,7 @@ if (typeof window !== 'undefined' && window.addEventListener) {
 /* hooks de teste / depuração */
 window.__thayla = {
   boot: boot, newGame: newGame, loadRoom: loadRoom, update: update, render: render,
+  recoverFromFrameError: recoverFromFrameError,
   player: player,
   getRoom: function () { return room; },
   getState: function () { return state; },
