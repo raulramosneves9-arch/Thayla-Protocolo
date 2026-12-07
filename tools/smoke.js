@@ -391,6 +391,43 @@ check('zumbi do modo Thayla desvia das duas primeiras balas', () => {
   g.newGame(false);
 });
 
+check('cão zumbi mutante fica mais rápido e forte no MODO THAYLA', () => {
+  g.newGame(false);
+  g.loadRoom('beco', { x: 200, y: 300 });
+  const normal = g.__thayla.getRoom().enemies.find(e => e.type === 'dog');
+  const room = thaylaRoom('beco', { x: 200, y: 300 });
+  const hard = room.enemies.find(e => e.type === 'dog');
+  if (!normal || !hard) throw new Error('cachorro mutante não carregou');
+  if (hard.speed <= normal.speed * 1.15) throw new Error('cachorro do modo Thayla não ficou mais rápido');
+  if (hard.hp <= normal.hp) throw new Error('cachorro do modo Thayla não ficou mais resistente');
+  if (hard.dmg <= normal.dmg) throw new Error('mordida do cachorro não ficou mais forte');
+  g.newGame(false);
+});
+
+check('cão zumbi mutante uiva, investe e morde', () => {
+  const room = thaylaRoom('beco', { x: 200, y: 300 });
+  const dog = room.enemies.find(e => e.type === 'dog');
+  if (!dog) throw new Error('cachorro mutante não carregou');
+  const p = g.player;
+  p.x = 590; p.y = 250; p.hp = 100000; p.maxhp = 100000; p.inv = 0;
+  dog.x = 500; dog.y = 250;
+  dog.awake = false; dog.howled = false; dog.atkCd = 0; dog.pounceCd = 0;
+  dog.atkWind = 0; dog.charging = false; dog.dash = 0; dog.stun = 0; dog.touchCd = 0;
+  room.enemies.forEach(en => { if (en !== dog) en.dead = true; });
+
+  let sawWind = false, sawDash = false;
+  for (let i = 0; i < 120; i++) {
+    g.updateBasicEnemy(dog, 1 / 60);
+    if (dog.atkWind > 0) sawWind = true;
+    if (dog.dash > 0) sawDash = true;
+  }
+  if (!dog.awake) throw new Error('cachorro não acordou');
+  if (!sawWind) throw new Error('cachorro não preparou a investida');
+  if (!sawDash) throw new Error('cachorro não investiu');
+  if (p.hp >= 100000) throw new Error('investida do cachorro não mordeu');
+  g.newGame(false);
+});
+
 check('cuspidor do modo Thayla cria poça de ácido que fere', () => {
   const room = thaylaRoom('hospital', { x: 400, y: 200 });
   const sp = room.enemies.find(e => e.type === 'spitter');

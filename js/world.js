@@ -1030,6 +1030,213 @@ var Art = (function () {
     g.fillRect(wx - 0.6, wy + 0.4, 1.2, 1.4);
   }
 
+  function drawZombieDog(g, e, t) {
+    var hurt = e.flash > 0;
+    var face = Math.cos(e.aim) >= 0 ? 1 : -1;
+    var wind = e.atkWind > 0 ? clamp(1 - e.atkWind / Math.max(0.01, e.windup || 0.3), 0, 1) : 0;
+    var lunge = e.dash > 0 ? 1 : 0;
+    var gait = e.moving ? Math.sin(e.walkT * 13 + e.seed) : Math.sin(t * 2 + e.seed) * 0.25;
+    var bob = e.moving ? Math.sin(e.walkT * 26 + e.seed) * 0.8 : Math.sin(t * 1.8 + e.seed) * 0.3;
+    var jaw = 0.7 + wind * 1.8 + lunge * 1.1;
+    var x = e.x, y = e.y + bob;
+
+    var hideD = hurt ? '#d8ccb0' : '#4c5b42';
+    var hide = hurt ? '#f2e8cc' : '#788a62';
+    var hideL = hurt ? '#fff8e0' : '#a2b488';
+    var rot = hurt ? '#e8dcc4' : '#44503a';
+    var gore = hurt ? '#ffd8d0' : '#6e1424';
+    var bone = hurt ? '#fff8e8' : '#d8c9a6';
+    var eyeC = hurt ? '#fff0d0' : '#ff8a2a';
+    var eyeD = hurt ? '#ffb090' : '#7a2208';
+
+    drawShadow(g, e.x, e.y + 5, 12.5, 3.4, 0.38);
+    g.lineCap = 'round';
+
+    /* cauda mutante grossa e curvada */
+    var tailSwing = Math.sin(t * 3.2 + e.seed) * 2.2 + gait * 1.4;
+    g.strokeStyle = hideD; g.lineWidth = 4.4;
+    g.beginPath();
+    g.moveTo(x - face * 11, y - 7.6);
+    g.quadraticCurveTo(x - face * 16, y - 8 + tailSwing, x - face * 19, y - 13 + tailSwing);
+    g.stroke();
+    g.strokeStyle = hide; g.lineWidth = 2.6;
+    g.beginPath();
+    g.moveTo(x - face * 11, y - 7.6);
+    g.quadraticCurveTo(x - face * 16, y - 8 + tailSwing, x - face * 19, y - 13 + tailSwing);
+    g.stroke();
+    g.fillStyle = bone;
+    g.beginPath();
+    g.moveTo(x - face * 19, y - 13.4 + tailSwing);
+    g.lineTo(x - face * 21.6, y - 16.4 + tailSwing);
+    g.lineTo(x - face * 18.4, y - 11.8 + tailSwing);
+    g.fill();
+    fillCircle(g, x - face * 19, y - 13 + tailSwing, 1.5, gore);
+
+    /* pata com garras */
+    function dogLeg(ox, oy, phase, shade, wid) {
+      var sw = Math.sin(e.walkT * 13 + e.seed + phase);
+      var lift = Math.max(0, Math.cos(e.walkT * 13 + e.seed + phase)) * 1.2;
+      var kx = ox + face * sw * 2.2;
+      var ky = oy + 2.8 - lift * 0.5;
+      var fx = kx + face * sw * 1.4;
+      var fy = y + 4.6 - lift;
+      g.strokeStyle = shade; g.lineWidth = wid;
+      g.beginPath();
+      g.moveTo(ox, oy);
+      g.lineTo(kx, ky);
+      g.lineTo(fx, fy);
+      g.stroke();
+      g.fillStyle = bone;
+      for (var c = -1; c <= 1; c++) {
+        g.beginPath();
+        g.moveTo(fx, fy);
+        g.lineTo(fx + face * 2.2 + c * 0.9, fy + 1.4);
+        g.lineTo(fx + face * 0.4, fy + 0.4);
+        g.fill();
+      }
+    }
+
+    /* patas do lado distante */
+    dogLeg(x + face * 7.6, y - 7.4, Math.PI, hideD, 2.6);
+    dogLeg(x - face * 7.2, y - 7.6, 0, hideD, 2.8);
+
+    /* tronco alongado */
+    fillEllipse(g, x, y - 6.6, 12.6, 5.6, hideD);
+    fillEllipse(g, x, y - 7.2, 11.4, 4.8, hide);
+    fillEllipse(g, x + face * 2, y - 8, 8, 3.2, hideL);
+
+    /* barriga rasgada, costelas e mancha de podridão */
+    fillEllipse(g, x - face * 4.6, y - 8.4, 4.2, 2.6, rot);
+    fillEllipse(g, x + face * 1.2, y - 5.2, 4.8, 3.1, gore);
+    g.strokeStyle = bone; g.lineWidth = 1.2;
+    for (var rb = 0; rb < 4; rb++) {
+      var ry = y - 8.2 + rb * 1.45;
+      g.beginPath();
+      g.moveTo(x - face * 2.4, ry + 0.8);
+      g.quadraticCurveTo(x + face * 1.2, ry - 0.9, x + face * 4.2, ry + 0.1);
+      g.stroke();
+    }
+    for (var vb = 0; vb < 4; vb++) {
+      fillCircle(g, x - face * 4.2 + face * vb * 2.7, y - 9.2, 0.75, bone);
+    }
+
+    /* coluna exposta e espinhos de osso */
+    g.fillStyle = bone;
+    for (var sp = 0; sp < 5; sp++) {
+      var sx = x - face * 5.5 + face * sp * 2.6;
+      g.beginPath();
+      g.moveTo(sx - 1.2, y - 9.4);
+      g.lineTo(sx - face * 0.9, y - 13.2 - (sp % 2) * 1.4);
+      g.lineTo(sx + 1.2, y - 9.4);
+      g.fill();
+    }
+    fillCircle(g, x - face * 3, y - 8.6, 1.3, rot);
+    fillCircle(g, x + face * 3.4, y - 9, 1.1, rot);
+
+    /* feridas e sangue */
+    g.fillStyle = 'rgba(120,20,30,0.9)';
+    g.fillRect(x - face * 7, y - 6.4, 1.6, 2.8);
+    g.fillRect(x + face * 5.6, y - 4.4, 1.2, 2);
+
+    /* patas do lado próximo */
+    dogLeg(x + face * 7.6, y - 7.4, 0, hide, 2.2);
+    dogLeg(x - face * 7.2, y - 7.6, Math.PI, hide, 2.4);
+
+    /* pescoço e cabeça */
+    var hx = x + face * 12.6 + face * wind * 1.6;
+    var hy = y - 7.2 - wind * 0.6;
+    fillEllipse(g, x + face * 9.4, y - 8.4, 5.2, 4.6, hideD);
+    fillEllipse(g, x + face * 9.6, y - 8.6, 4.2, 3.6, hide);
+    fillEllipse(g, hx, hy, 5.8, 4.8, hideD);
+    fillEllipse(g, hx + face * 0.6, hy - 0.3, 4.6, 3.7, hide);
+    fillEllipse(g, hx + face * 1.3, hy - 1.4, 2.8, 2, hideL);
+
+    /* orelhas rasgadas */
+    g.fillStyle = hideD;
+    g.beginPath();
+    g.moveTo(hx - face * 2.4, hy - 3.4);
+    g.lineTo(hx - face * 4.2, hy - 7.6);
+    g.lineTo(hx - face * 0.6, hy - 4.4);
+    g.fill();
+    g.beginPath();
+    g.moveTo(hx + face * 1.2, hy - 3.8);
+    g.lineTo(hx + face * 3.8, hy - 6.8);
+    g.lineTo(hx + face * 3.2, hy - 2.8);
+    g.fill();
+    /* orelha rasgada */
+    g.fillStyle = '#1a1410';
+    g.beginPath();
+    g.moveTo(hx + face * 2.8, hy - 5.6);
+    g.lineTo(hx + face * 3.4, hy - 4.6);
+    g.lineTo(hx + face * 2.5, hy - 4.2);
+    g.fill();
+
+    /* focinho, mandíbula e dentes */
+    var mx = hx + face * 4.6;
+    var my = hy + 0.8;
+    fillEllipse(g, mx, my, 3.8, 2.3, hideD);
+    fillEllipse(g, mx + face * 0.5, my - 0.3, 3, 1.7, hide);
+    fillEllipse(g, mx + face * 1.1, my - 1.7, 1.6, 1.1, '#120608');
+
+    /* boca escancarada */
+    var mouthY = hy + 1.2;
+    fillEllipse(g, hx + face * 3.8, mouthY + 0.9 + jaw, 4.2, 1 + jaw * 0.75, '#1c0408');
+    fillEllipse(g, hx + face * 3.8, mouthY + 1.4 + jaw, 3.2, 0.7 + jaw * 0.4, gore);
+    g.fillStyle = bone;
+    for (var tt = 0; tt < 5; tt++) {
+      g.beginPath();
+      g.moveTo(hx + face * (1.2 + tt * 1.35), mouthY + 0.4);
+      g.lineTo(hx + face * (1.2 + tt * 1.35), mouthY + 1.5);
+      g.lineTo(hx + face * (1.85 + tt * 1.35), mouthY + 0.4);
+      g.fill();
+    }
+    for (var bt = 0; bt < 4; bt++) {
+      g.beginPath();
+      g.moveTo(hx + face * (1.8 + bt * 1.5), mouthY + 1 + jaw * 1.5);
+      g.lineTo(hx + face * (1.8 + bt * 1.5), mouthY + 2.3 + jaw * 1.5);
+      g.lineTo(hx + face * (2.4 + bt * 1.5), mouthY + 1 + jaw * 1.5);
+      g.fill();
+    }
+    g.strokeStyle = '#9a3040'; g.lineWidth = 1.3;
+    g.beginPath();
+    g.moveTo(hx + face * 4, mouthY + 1.2);
+    g.lineTo(hx + face * 5.2, mouthY + 2.4 + jaw);
+    g.stroke();
+    /* baba escorrendo */
+    g.strokeStyle = 'rgba(210,210,180,0.7)'; g.lineWidth = 0.7;
+    g.beginPath();
+    g.moveTo(hx + face * 3.2, mouthY + 2.2 + jaw);
+    g.lineTo(hx + face * 3.6, mouthY + 4.8 + jaw);
+    g.stroke();
+    fillCircle(g, hx + face * 3.6, mouthY + 5 + jaw, 0.55, 'rgba(210,210,180,0.7)');
+
+    /* olho mutante e segundo olho atrofiado */
+    var ex = hx + face * 1.9, ey = hy - 1.5;
+    g.globalAlpha = 0.35 + 0.25 * Math.sin(t * 9 + e.seed);
+    fillCircle(g, ex, ey, 2.8, '#ff4a1a');
+    g.globalAlpha = 1;
+    fillEllipse(g, ex, ey, 1.5, 1.2, eyeD);
+    fillEllipse(g, ex, ey, 1, 0.8, eyeC);
+    g.fillStyle = '#120004';
+    g.fillRect(ex - 0.2 + face * 0.3, ey - 0.7, 0.55, 1.4);
+    fillCircle(g, hx - face * 2.4, hy - 0.8, 1.1, eyeD);
+    fillCircle(g, hx - face * 2.4, hy - 0.8, 0.6, eyeC);
+
+    /* coleira rasgada com plaqueta */
+    g.strokeStyle = hurt ? '#c8b8a0' : '#5a1a1e'; g.lineWidth = 1.6;
+    g.beginPath();
+    g.moveTo(hx - face * 2.6, hy + 2.8);
+    g.lineTo(hx + face * 2.4, hy + 3.4);
+    g.stroke();
+    fillCircle(g, hx + face * 0.4, hy + 3.7, 0.9, bone);
+
+    /* tumor pulsante no ombro */
+    g.globalAlpha = 0.55 + 0.35 * Math.sin(t * 7 + e.seed);
+    fillCircle(g, x + face * 4.8, y - 9.2, 1.8, '#a83a5a');
+    g.globalAlpha = 1;
+    fillCircle(g, x + face * 4.8, y - 9.2, 0.7, '#ff6a8a');
+  }
+
   function drawCrawler(g, e, t) {
     var w = Math.sin(e.walkT * 9 + e.seed) * 1.8;
     var hurt = e.flash > 0;
@@ -2919,12 +3126,13 @@ var Art = (function () {
     var dir = Math.cos(e.aim || 0) >= 0 ? 1 : -1;
     var brute = e.type === 'brute';
     var chimera = e.type === 'chimera';
+    var dog = e.type === 'dog';
     var crawler = e.type === 'crawler' || e.type === 'tick';
     var spit = e.type === 'spitter' || e.type === 'queen';
 
     /* poça de sangue */
-    fillEllipse(g, e.x, e.y + 5.5, (chimera ? 25 : (brute ? 17 : 12)) * (0.5 + k * 0.5),
-      (chimera ? 7 : (brute ? 5.2 : 3.8)) * (0.4 + k * 0.6), 'rgba(58,10,10,0.55)');
+    fillEllipse(g, e.x, e.y + 5.5, (chimera ? 25 : (brute ? 17 : (dog ? 15 : 12))) * (0.5 + k * 0.5),
+      (chimera ? 7 : (brute ? 5.2 : (dog ? 4.4 : 3.8))) * (0.4 + k * 0.6), 'rgba(58,10,10,0.55)');
     if (spit) {
       fillEllipse(g, e.x + dir * 3, e.y + 6, 6 * k, 1.8 * k, 'rgba(110,150,50,0.35)');
     }
@@ -3041,6 +3249,63 @@ var Art = (function () {
       g.moveTo(e.x - dir * 6, e.y - 2);
       g.lineTo(e.x - dir * 15, e.y + 2.6);
       g.stroke();
+    } else if (dog) {
+      /* cão caído de lado, patas duras para cima */
+      g.lineCap = 'round';
+      g.strokeStyle = '#241c16'; g.lineWidth = 3;
+      for (var dl = 0; dl < 4; dl++) {
+        var dlx = e.x - dir * 8.4 + dir * dl * 4.6;
+        var dlk = 4.8 + (dl % 2) * 2;
+        g.beginPath();
+        g.moveTo(dlx, e.y + 1.5);
+        g.lineTo(dlx + dir * 1.2, e.y - dlk);
+        g.lineTo(dlx + dir * 3.4, e.y - dlk + 1.4);
+        g.stroke();
+        /* casco da pata */
+        g.fillStyle = '#cfc09e';
+        g.fillRect(dlx + dir * 3.2, e.y - dlk + 0.4, 1.1, 1.5);
+      }
+      /* corpo */
+      fillEllipse(g, e.x, e.y + 1.4, 11.2, 4.6, '#14100c');
+      fillEllipse(g, e.x, e.y + 1, 10.2, 3.8, '#64764f');
+      fillEllipse(g, e.x + dir * 2, e.y + 0.8, 7, 2.8, '#8a9c72');
+      /* costelas expostas */
+      fillEllipse(g, e.x + dir * 1, e.y + 1.2, 4.6, 2.4, '#5a101a');
+      g.strokeStyle = '#cfc09e'; g.lineWidth = 1;
+      for (var dr = 0; dr < 3; dr++) {
+        g.beginPath();
+        g.arc(e.x - 2 + dir * dr * 2.4, e.y + 0.8, 1.8, 0.1, Math.PI - 0.1);
+        g.stroke();
+      }
+      /* espinhos da coluna */
+      g.fillStyle = '#cfc09e';
+      for (var ds = 0; ds < 4; ds++) {
+        var dsx = e.x - dir * 5 + dir * ds * 3;
+        g.beginPath();
+        g.moveTo(dsx - 1.1, e.y - 2.6);
+        g.lineTo(dsx, e.y - 5.6 - (ds % 2));
+        g.lineTo(dsx + 1.1, e.y - 2.6);
+        g.fill();
+      }
+      /* cabeça, mandíbula aberta e língua */
+      var dhx = e.x + dir * 12.4;
+      fillCircle(g, dhx, e.y + 0.6, 4.8, '#14100c');
+      fillCircle(g, dhx, e.y + 0.6, 4, '#788a62');
+      fillEllipse(g, dhx + dir * 3.4, e.y + 1.4, 3, 1.8, '#95a67b');
+      g.fillStyle = '#1a0408';
+      fillEllipse(g, dhx + dir * 3.2, e.y + 2.5, 3, 1.3, '#1a0408');
+      g.fillStyle = '#cfc09e';
+      for (var dt = 0; dt < 4; dt++) {
+        g.fillRect(dhx + dir * 1.4 + dir * dt * 1.4, e.y + 1.6, 0.7, 1.2);
+      }
+      g.strokeStyle = '#9a3040'; g.lineWidth = 1.2;
+      g.beginPath();
+      g.moveTo(dhx + dir * 2, e.y + 2.6);
+      g.lineTo(dhx + dir * 4.2, e.y + 4.2);
+      g.stroke();
+      /* olho apagado */
+      g.fillStyle = '#ff7a3a';
+      g.fillRect(dhx + dir * 0.6, e.y - 0.4, 1.1, 0.8);
     } else if (crawler) {
       /* corpo rasteiro */
       fillEllipse(g, e.x, e.y + 1.5, 10, 4, '#171017');
@@ -3121,6 +3386,7 @@ var Art = (function () {
     buildBase: buildBase,
     drawThayla: drawThayla,
     drawZombie: drawZombie,
+    drawZombieDog: drawZombieDog,
     drawCrawler: drawCrawler,
     drawQueen: drawQueen,
     drawBrute: drawBrute,

@@ -226,6 +226,24 @@ var Sfx = (function () {
       tone(rand(110, 150), 0.3, 'sawtooth', 0.16, rand(48, 68));
       voice(rand(125, 165), 0.3, 0.13, rand(58, 76));
     },
+    dogBark: function () {
+      tone(rand(210, 270), 0.09, 'square', 0.1, 130);
+      tone(rand(130, 170), 0.16, 'sawtooth', 0.08, 70);
+      noise(0.13, 900, 1.3, 0.09, 'bandpass');
+    },
+    dogGrowl: function () {
+      tone(rand(66, 88), 0.32, 'sawtooth', 0.07, 44);
+      noise(0.3, 430, 1.1, 0.06, 'lowpass');
+    },
+    dogHowl: function () {
+      tone(rand(290, 350), 0.5, 'sawtooth', 0.07, 170);
+      tone(rand(190, 240), 0.62, 'triangle', 0.06, 120);
+      noise(0.48, 720, 0.9, 0.06, 'bandpass');
+    },
+    dogBite: function () {
+      noise(0.11, 1500, 1.4, 0.16, 'bandpass');
+      tone(rand(115, 150), 0.16, 'sawtooth', 0.09, 58);
+    },
     crateHit: function () {
       noise(0.07, rand(700, 1100), 0.8, 0.12, 'bandpass');
       tone(rand(95, 125), 0.08, 'triangle', 0.1, 45);

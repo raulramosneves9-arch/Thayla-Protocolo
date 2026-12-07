@@ -48,6 +48,7 @@
     <span id="preview-scenes" style="display:flex;flex-wrap:wrap;justify-content:center;gap:4px;pointer-events:auto">
       <button type="button" data-scene="quimera" style="background:rgba(5,9,14,.78);color:#9fb6c6;border:1px solid rgba(120,150,175,.28);padding:7px 8px;font:11px/1 monospace;letter-spacing:.06em;cursor:pointer">QUIMERA</button>
       <button type="button" data-scene="zumbi" style="background:rgba(5,9,14,.78);color:#9fb6c6;border:1px solid rgba(120,150,175,.28);padding:7px 8px;font:11px/1 monospace;letter-spacing:.06em;cursor:pointer">ZUMBI</button>
+      <button type="button" data-scene="cachorro" style="background:rgba(5,9,14,.78);color:#9fb6c6;border:1px solid rgba(120,150,175,.28);padding:7px 8px;font:11px/1 monospace;letter-spacing:.06em;cursor:pointer">CACHORRO</button>
       <button type="button" data-scene="cuspidor" style="background:rgba(5,9,14,.78);color:#9fb6c6;border:1px solid rgba(120,150,175,.28);padding:7px 8px;font:11px/1 monospace;letter-spacing:.06em;cursor:pointer">CUSPIDOR</button>
       <button type="button" data-scene="mutante" style="background:rgba(5,9,14,.78);color:#9fb6c6;border:1px solid rgba(120,150,175,.28);padding:7px 8px;font:11px/1 monospace;letter-spacing:.06em;cursor:pointer">MUTANTE</button>
       <button type="button" data-scene="aranha" style="background:rgba(5,9,14,.78);color:#9fb6c6;border:1px solid rgba(120,150,175,.28);padding:7px 8px;font:11px/1 monospace;letter-spacing:.06em;cursor:pointer">ARANHA</button>
@@ -83,6 +84,10 @@
         zumbi: {
           room: 'praca', spawn: { x: 610, y: 300 }, type: 'walker',
           label: 'ZUMBI RÁPIDO', hint: 'muito mais rápido · desvia de 2 balas'
+        },
+        cachorro: {
+          room: 'beco', spawn: { x: 210, y: 300 }, type: 'dog',
+          label: 'CÃO ZUMBI MUTANTE', hint: 'uivo · investida · mordida'
         },
         cuspidor: {
           room: 'praca', spawn: { x: 830, y: 470 }, type: 'spitter',
@@ -162,6 +167,9 @@
           if (e.type === 'brute') {
             e.mutateChance = 1;
             e.roarT = 0;
+          } else if (e.type === 'dog') {
+            e.pounceCd = 0.6;
+            e.atkCd = 0.5;
           } else if (e.type === 'spitter') {
             e.acidCd = 0.9;
           } else if (e.type === 'chimera') {

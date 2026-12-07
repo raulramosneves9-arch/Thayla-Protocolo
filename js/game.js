@@ -151,6 +151,7 @@ function itemName(t) {
 /* Ajustes de dificuldade do MODO THAYLA por criatura. */
 var THAYLA_ENEMY = {
   walker: { hp: 120, speed: 64, dmg: 12, reach: 15, windup: 0.26 },
+  dog: { hp: 190, speed: 98, dmg: 18, reach: 18, windup: 0.22 },
   spitter: { hp: 120, speed: 30, dmg: 11, reach: 14, windup: 0.48 },
   brute: { hp: 380, dmg: 26 },
   chimera: { hp: 720, speed: 48, dmg: 30, reach: 32, windup: 0.42 }
@@ -159,6 +160,7 @@ var THAYLA_ENEMY = {
 function makeEnemy(type, x, y, uid, mutateChance) {
   var S = {
     walker: { hp: 105, speed: 26, dmg: 10, reach: 14, windup: 0.34, hw: 6, hh: 7 },
+    dog: { hp: 130, speed: 78, dmg: 14, reach: 16, windup: 0.3, hw: 11, hh: 6 },
     crawler: { hp: 70, speed: 46, dmg: 8, reach: 12, windup: 0.26, hw: 7, hh: 4 },
     tick: { hp: 24, speed: 60, dmg: 5, reach: 9, windup: 0.16, hw: 4, hh: 3 },
     spitter: { hp: 90, speed: 24, dmg: 9, reach: 14, windup: 0.62, hw: 7, hh: 6 },
@@ -198,6 +200,7 @@ function makeEnemy(type, x, y, uid, mutateChance) {
     rLeapT: 0, rLeapDur: 0.55, rLeapSX: 0, rLeapSY: 0, rLeapTX: 0, rLeapTY: 0,
     rEnraged: false,
     bulletDodges: type === 'walker' ? 2 : 0, dodgeT: 0, dodgeDir: 0,
+    pounceCd: rand(1.2, 2.4), howled: false,
     fuseT: 0, fuseMax: 0.55, exploded: false, volley: 0
   };
 }
@@ -1090,14 +1093,38 @@ function walkerDodgeBullet(e, b) {
   return true;
 }
 
+/* uivo do cão mutante: acorda a matilha e outros mortos por perto */
+function dogHowl(e) {
+  Sfx.dogHowl();
+  for (var i = 0; i < room.enemies.length; i++) {
+    var o = room.enemies[i];
+    if (o === e || o.dead) continue;
+    if (o.type === 'queen' || o.type === 'raul' || o.type === 'chimera') continue;
+    if (dist(o.x, o.y, e.x, e.y) < 320) o.awake = true;
+  }
+  for (var p = 0; p < 10; p++) {
+    parts.push({
+      x: e.x + rand(-6, 6), y: e.y + rand(1, 5),
+      vx: rand(-24, 24), vy: -rand(6, 22),
+      life: rand(0.22, 0.5), max: 0.5, r: rand(0.7, 1.8),
+      c: 'rgba(150,140,120,0.6)', grav: 12, shape: 'dot'
+    });
+  }
+}
+
 function updateBasicEnemy(e, dt) {
   e.atkCd = Math.max(0, e.atkCd - dt);
+  if (e.type === 'dog') e.pounceCd = Math.max(0, e.pounceCd - dt);
   var d = dist(e.x, e.y, player.x, player.y);
 
   if (!e.awake) {
-    if (d < 310 || e.type === 'tick') {
+    if (d < (e.type === 'dog' ? 380 : 310) || e.type === 'tick') {
       e.awake = true;
-      if (e.type === 'walker' || e.type === 'crawler') {
+      if (e.type === 'dog' && !e.howled) {
+        e.howled = true;
+        dogHowl(e);
+        e.groanCd = rand(3.5, 6.5);
+      } else if (e.type === 'walker' || e.type === 'crawler') {
         Sfx.zombieGroan();
         e.groanCd = rand(5, 9);
       }
@@ -1125,25 +1152,55 @@ function updateBasicEnemy(e, dt) {
     return;
   }
 
-  if (e.type === 'walker' || e.type === 'crawler') {
+  /* investida do cão mutante: passa reto e morde no caminho */
+  if (e.type === 'dog' && e.dash > 0) {
+    e.dash = Math.max(0, e.dash - dt);
+    var dogX0 = e.x, dogY0 = e.y;
+    moveWithCollision(e, Math.cos(e.dashDir) * e.speed * 3.4 * dt,
+      Math.sin(e.dashDir) * e.speed * 3.4 * dt);
+    e.moving = true;
+    if (dist(e.x, e.y, player.x, player.y) < e.reach + 7 && e.touchCd <= 0) {
+      if (damagePlayer(e.dmg, e.x, e.y)) {
+        Sfx.dogBite();
+        addBlood(player.x, player.y, 7);
+        shake = Math.max(shake, 2.8);
+      }
+      e.touchCd = 0.9;
+    }
+    /* se bateu na parede, encerra a investida e fica atordoado */
+    if (dist(e.x, e.y, dogX0, dogY0) < e.speed * 3.4 * dt * 0.35) {
+      e.dash = 0;
+      e.stun = Math.max(e.stun, 0.28);
+      e.pounceCd = Math.max(e.pounceCd, 0.8);
+    }
+    return;
+  }
+
+  if (e.type === 'walker' || e.type === 'crawler' || e.type === 'dog') {
     e.stepCd = Math.max(0, e.stepCd - dt);
     e.groanCd -= dt;
     if (d < 260 && e.groanCd <= 0) {
-      Sfx.zombieGroan();
-      e.groanCd = rand(5, 9);
+      if (e.type === 'dog') Sfx.dogGrowl(); else Sfx.zombieGroan();
+      e.groanCd = e.type === 'dog' ? rand(3.5, 6.5) : rand(5, 9);
     }
   }
 
   if (e.atkWind > 0) {
     e.atkWind -= dt;
     if (e.atkWind <= 0) {
-      if (e.type === 'brute' && e.charging) {
+      if (e.type === 'dog' && e.charging) {
+        e.dash = 0.38;
+        e.dashDir = e.aim;
+        e.charging = false;
+        e.pounceCd = 2.8;
+        Sfx.dogBark();
+      } else if (e.type === 'brute' && e.charging) {
         e.dash = 0.32;
         e.dashDir = e.aim;
         e.charging = false;
         Sfx.roar();
       } else if (dist(e.x, e.y, player.x, player.y) < e.reach + 9) {
-        damagePlayer(e.dmg, e.x, e.y);
+        if (damagePlayer(e.dmg, e.x, e.y) && e.type === 'dog') Sfx.dogBite();
       }
       e.atkCd = 1.05;
     }
@@ -1154,8 +1211,19 @@ function updateBasicEnemy(e, dt) {
     if (e.atkCd <= 0) {
       e.atkWind = e.windup;
       if (e.type === 'walker' || e.type === 'crawler') Sfx.zombieAttack();
+      else if (e.type === 'dog') Sfx.dogBark();
       else if (e.type !== 'tick') Sfx.growl();
     }
+    return;
+  }
+
+  if (e.type === 'dog' && e.pounceCd <= 0 && e.atkCd <= 0 && d > 80 && d < 220 &&
+      hasLineOfSight(e.x, e.y, player.x, player.y)) {
+    e.atkWind = e.windup;
+    e.atkCd = 2.2;
+    e.pounceCd = 3.2;
+    e.charging = true;
+    Sfx.dogGrowl();
     return;
   }
 
@@ -1171,9 +1239,11 @@ function updateBasicEnemy(e, dt) {
   var oldX = e.x, oldY = e.y;
   moveWithCollision(e, Math.cos(ang) * e.speed * dt, Math.sin(ang) * e.speed * dt);
   if (e.stepCd <= 0 && d < 240 &&
-      (e.type === 'walker' || e.type === 'crawler') && dist(e.x, e.y, oldX, oldY) > 0.1) {
+      (e.type === 'walker' || e.type === 'crawler' || e.type === 'dog') &&
+      dist(e.x, e.y, oldX, oldY) > 0.1) {
     Sfx.zombieStep();
-    e.stepCd = e.type === 'crawler' ? rand(0.38, 0.55)
+    e.stepCd = e.type === 'dog' ? rand(0.2, 0.32)
+      : e.type === 'crawler' ? rand(0.38, 0.55)
       : (thaylaMode ? rand(0.34, 0.48) : rand(0.62, 0.88));
   }
 }

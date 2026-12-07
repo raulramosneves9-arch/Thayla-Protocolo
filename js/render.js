@@ -413,6 +413,7 @@ function drawEnemies(g) {
     }
 
     if (e.type === 'walker') Art.drawZombie(g, e, tGlobal);
+    else if (e.type === 'dog') Art.drawZombieDog(g, e, tGlobal);
     else if (e.type === 'crawler') Art.drawCrawler(g, e, tGlobal);
     else if (e.type === 'tick') Art.drawTick(g, e, tGlobal);
     else if (e.type === 'spitter') Art.drawSpitter(g, e, tGlobal);
@@ -447,6 +448,34 @@ function drawEnemies(g) {
     }
 
     /* marcação do salto da rainha */
+    /* investida do cão mutante */
+    if (e.type === 'dog') {
+      if (e.atkWind > 0) {
+        var dw = 1 - clamp(e.atkWind / Math.max(0.01, e.windup || 0.3), 0, 1);
+        g.globalAlpha = 0.32 + 0.2 * Math.sin(tGlobal * 28);
+        g.strokeStyle = '#ff7a4a'; g.lineWidth = 1.3;
+        g.setLineDash([5, 4]);
+        g.beginPath();
+        g.moveTo(e.x, e.y - 3);
+        g.lineTo(e.x + Math.cos(e.aim) * 118, e.y - 3 + Math.sin(e.aim) * 118);
+        g.stroke();
+        g.setLineDash([]);
+        g.globalAlpha = 0.12 + 0.12 * Math.sin(tGlobal * 18);
+        g.fillStyle = 'rgba(255,110,70,0.28)';
+        g.beginPath();
+        g.ellipse(player.x, player.y + 4, 18 + dw * 6, 8 + dw * 3, 0, 0, TAU);
+        g.fill();
+        g.globalAlpha = 1;
+      }
+      if (e.dash > 0) {
+        g.globalAlpha = 0.24;
+        fillEllipse(g, e.x - Math.cos(e.dashDir) * 10, e.y - 4, 9, 3.4, '#6a5442');
+        g.globalAlpha = 0.14;
+        fillEllipse(g, e.x - Math.cos(e.dashDir) * 18, e.y - 4, 7.5, 3, '#5a4432');
+        g.globalAlpha = 1;
+      }
+    }
+
     if (e.type === 'queen') {
       if (e.qKind === 'pounce' && e.atkWind > 0) {
         var pw = 1 - clamp(e.atkWind / (thaylaMode ? 0.56 : 0.76), 0, 1);

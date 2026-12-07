@@ -226,7 +226,8 @@ window.ROOMS = {
       { t: 'walker', x: 300, y: 220 },
       { t: 'crawler', x: 620, y: 440 },
       { t: 'walker', x: 780, y: 330 },
-      { t: 'spitter', x: 560, y: 140 }
+      { t: 'spitter', x: 560, y: 140 },
+      { t: 'dog', x: 440, y: 250 }
     ],
     interacts: [
       { t: 'radio', x: 170, y: 106, label: 'Central de emergencia' },
@@ -653,7 +654,8 @@ window.ROOMS = {
       { t: 'crawler', x: 640, y: 260 },
       { t: 'crawler', x: 760, y: 420 },
       { t: 'brute', x: 500, y: 160, mutateChance: 0.35 },
-      { t: 'spitter', x: 870, y: 250 }
+      { t: 'spitter', x: 870, y: 250 },
+      { t: 'dog', x: 480, y: 400 }
     ],
 
     interacts: [
@@ -868,7 +870,8 @@ window.ROOMS = {
     ],
     enemies: [
       { t: 'walker', x: 350, y: 220 },
-      { t: 'crawler', x: 620, y: 280 }
+      { t: 'crawler', x: 620, y: 280 },
+      { t: 'dog', x: 390, y: 250 }
     ],
     lights: [
       { x: 130, y: 210, r: 88, c: '#ffcf8a' },
