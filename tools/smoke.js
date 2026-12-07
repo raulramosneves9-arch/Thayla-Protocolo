@@ -1015,6 +1015,139 @@ check('caixote derrubado por tiro, loot e persistência', () => {
   }
 });
 
+log('--- armas e bosses ---');
+check('M14 é coletada na delegacia, troca com Q e gasta 7.62', () => {
+  g.newGame(false);
+  g.loadRoom('delegacia', { x: 610, y: 300 });
+  g.__thayla.setState('play');
+  const pickup = g.__thayla.getRoom().items.find(it => it.t === 'm14');
+  if (!pickup) throw new Error('M14 não apareceu na delegacia');
+
+  const inv = g.__thayla.inv();
+  const ammoBefore = inv.ammo762;
+  g.takeItem(pickup);
+  if (!inv.m14 || inv.weapon !== 'm14') throw new Error('M14 não foi equipada ao coletar');
+  if (inv.ammo762 < ammoBefore + 30) throw new Error('M14 não trouxe munição 7.62');
+
+  press('KeyQ'); step(1); g.Input.pressed = {};
+  if (inv.weapon !== 'gun') throw new Error('Q não alternou para a pistola');
+  press('KeyQ'); step(1); g.Input.pressed = {};
+  if (inv.weapon !== 'm14') throw new Error('Q não voltou para a M14');
+
+  const ammo = inv.ammo762;
+  g.bullets.length = 0;
+  g.player.shootCd = 0;
+  g.shoot();
+  if (inv.ammo762 !== ammo - 1) throw new Error('tiro da M14 não gastou munição 7.62');
+  if (!g.bullets.some(b => b.dmg === 58)) throw new Error('dano da M14 está errado');
+  g.newGame(false);
+});
+
+check('caixote de 7.62 rende munição extra', () => {
+  g.newGame(false);
+  g.loadRoom('hospital', { x: 470, y: 300 });
+  g.__thayla.setState('play');
+  const room = g.__thayla.getRoom();
+  const crate = room.breakables.find(c => c.crateId === 'hospital_supplies_2');
+  if (!crate) throw new Error('caixote de 7.62 não carregou');
+  crate.hp = 1;
+  g.bullets.push({
+    x: crate.x - 4, y: crate.y + crate.h / 2,
+    vx: 100, vy: 0, life: 1, dmg: 20
+  });
+  g.updateBullets(0.1);
+  const drop = room.items.find(it => it.uid === 'drop_hospital_supplies_2');
+  if (!drop || drop.t !== 'ammo762') throw new Error('loot 7.62 não apareceu');
+  if (drop.n !== Math.ceil(18 * g.CRATE_AMMO_MULT)) {
+    throw new Error('loot 7.62 sem o multiplicador de munição: ' + drop.n);
+  }
+  g.newGame(false);
+});
+
+check('bazuca do terraço tem um foguete e explode em área', () => {
+  g.newGame(false);
+  g.loadRoom('terraco', { x: 400, y: 404 });
+  g.__thayla.setState('play');
+  const pickup = g.__thayla.getRoom().items.find(it => it.uid === 'terraco_bazooka');
+  if (!pickup || pickup.t !== 'bazooka' || pickup.n !== 1) {
+    throw new Error('bazuca não apareceu no terraço');
+  }
+
+  const inv = g.__thayla.inv();
+  g.takeItem(pickup);
+  if (!inv.bazooka || inv.rocket !== 1) throw new Error('bazuca não deu exatamente 1 foguete');
+
+  inv.weapon = 'bazooka';
+  g.bullets.length = 0;
+  g.player.shootCd = 0;
+  g.shoot();
+  if (inv.rocket !== 0) throw new Error('disparo da bazuca não gastou o foguete');
+  if (!g.bullets.some(b => b.kind === 'rocket' && b.explosive)) {
+    throw new Error('bazuca não gerou um foguete explosivo');
+  }
+
+  g.loadRoom('delegacia', { x: 480, y: 400 });
+  g.__thayla.setState('play');
+  const room = g.__thayla.getRoom();
+  const walkers = room.enemies.filter(e => e.type === 'walker');
+  if (walkers.length < 2) throw new Error('faltam zumbis para o teste de área');
+  walkers[0].x = 300; walkers[0].y = 300;
+  walkers[0].hp = walkers[0].maxhp = 500;
+  walkers[1].x = 620; walkers[1].y = 300;
+  walkers[1].hp = walkers[1].maxhp = 500;
+  const farHp = walkers[1].hp;
+
+  g.rocketExplode(300, 300, { radius: 104, dmg: 280, min: 120 });
+  if (walkers[0].hp >= 500) throw new Error('explosão não feriu o zumbi próximo');
+  if (walkers[1].hp !== farHp) throw new Error('explosão feriu fora do raio');
+  g.newGame(false);
+});
+
+check('rainha e Raul têm vida alta', () => {
+  g.newGame(false);
+  g.loadRoom('esgoto', { x: 512, y: 400 });
+  const queen = g.__thayla.getRoom().enemies.find(e => e.type === 'queen');
+  if (!queen || queen.maxhp < 3000) throw new Error('vida da rainha não foi aumentada');
+
+  g.loadRoom('terraco', { x: 400, y: 404 });
+  const raul = g.__thayla.getRoom().enemies.find(e => e.type === 'raul' && !e.dead);
+  if (!raul || raul.form !== 'human' || raul.maxhp < 3000) {
+    throw new Error('vida do Raul humano não foi aumentada');
+  }
+  g.newGame(false);
+});
+
+check('retry nas arenas reabastece munição e devolve o foguete', () => {
+  g.newGame(false);
+  const f = g.__thayla.flags();
+  f.raul_done = false;
+  f.raul_intro = true;
+  f.raul_fight = true;
+  f.raul_transformed = false;
+  g.loadRoom('terraco', { x: 400, y: 400 });
+  g.__thayla.setState('play');
+
+  const inv = g.__thayla.inv();
+  inv.m14 = true;
+  inv.bazooka = true;
+  inv.ammo9 = 0;
+  inv.shell = 0;
+  inv.ammo762 = 0;
+  inv.rocket = 0;
+  inv.herb = 0;
+
+  g.retry();
+  if (inv.ammo9 < 54 || inv.shell < 16 || inv.ammo762 < 36) {
+    throw new Error('retry não reabasteceu munição');
+  }
+  if (inv.rocket !== 1) throw new Error('retry não devolveu o foguete');
+  if (inv.herb < 2) throw new Error('retry não devolveu ervas');
+  if (f.raul_fight || f.raul_transformed) {
+    throw new Error('retry não reiniciou os flags do Raul');
+  }
+  g.newGame(false);
+});
+
 log('--- quimera ---');
 check('inimigos e itens não nascem dentro de sólidos', () => {
   for (const id of Object.keys(g.ROOMS)) {

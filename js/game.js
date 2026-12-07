@@ -710,11 +710,11 @@ function applyRaulMonster(e, silent) {
   e.invuln = false;
   e.maxhp = 3000;
   e.hp = 3000;
-  e.hw = 12;
-  e.hh = 14;
+  e.hw = 20;
+  e.hh = 21;
   e.speed = 66;
   e.dmg = 24;
-  e.reach = 23;
+  e.reach = 32;
   e.rKind = '';
   e.rSeq = 0;
   e.rAim = 0;

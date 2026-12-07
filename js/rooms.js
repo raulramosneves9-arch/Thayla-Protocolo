@@ -561,7 +561,10 @@ window.ROOMS = {
 
     items: [
       { t: 'herb', x: 100, y: 500 },
-      { t: 'ammo9', x: 890, y: 520, n: 10 }
+      { t: 'ammo9', x: 890, y: 520, n: 10 },
+      { t: 'ammo9', x: 120, y: 280, n: 18 },
+      { t: 'ammo762', x: 560, y: 120, n: 24 },
+      { t: 'shell', x: 880, y: 440, n: 6 }
     ],
 
     notes: [
@@ -717,7 +720,10 @@ window.ROOMS = {
     items: [
       { t: 'ammo9', x: 262, y: 220, n: 8 },
       { t: 'herb', x: 120, y: 460 },
-      { t: 'shell', x: 620, y: 220, n: 4 }
+      { t: 'shell', x: 620, y: 220, n: 4 },
+      { t: 'ammo9', x: 300, y: 200, n: 16 },
+      { t: 'ammo762', x: 760, y: 210, n: 24 },
+      { t: 'shell', x: 60, y: 420, n: 6 }
     ],
 
     notes: [
@@ -788,7 +794,11 @@ window.ROOMS = {
     items: [
       { t: 'shell', x: 62, y: 210, n: 10 },
       { t: 'ammo9', x: 700, y: 200, n: 36 },
-      { t: 'herb', x: 400, y: 360 }
+      { t: 'herb', x: 400, y: 360 },
+      { t: 'bazooka', x: 430, y: 220, n: 1, take: true, uid: 'terraco_bazooka' },
+      { t: 'ammo9', x: 270, y: 220, n: 24 },
+      { t: 'ammo762', x: 500, y: 210, n: 24 },
+      { t: 'shell', x: 370, y: 230, n: 8 }
     ],
 
     notes: [],

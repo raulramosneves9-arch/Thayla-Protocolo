@@ -2034,13 +2034,15 @@ var Art = (function () {
     var eyeC = hurt ? '#fff0d0' : (e.rEnraged ? '#ff7a2a' : '#ff2a2a');
     var eyeD = hurt ? '#ff9a7a' : (e.rEnraged ? '#c83a08' : '#8a0808');
 
+    /* o mutante é bem maior que o humano: a escala base acompanha a transformação */
+    var MONSTER_SCALE = 1.78;
     g.save();
     g.translate(e.x, e.y + 8);
-    g.scale(sc, sc);
+    g.scale(sc * MONSTER_SCALE, sc * MONSTER_SCALE);
     g.translate(-e.x, -(e.y + 8));
     if (e.rEnraged) {
       g.globalAlpha = 0.10 + 0.07 * Math.sin(t * 8 + e.seed);
-      fillEllipse(g, e.x, e.y - 6, 20, 27, '#e05a2a');
+      fillEllipse(g, e.x, e.y - 8, 27, 34, '#e05a2a');
     }
     g.globalAlpha = 0.55 + 0.45 * emerge;
 
@@ -2048,148 +2050,252 @@ var Art = (function () {
 
     /* tentáculos nas costas */
     g.lineCap = 'round';
-    for (var tb = 0; tb < 4; tb++) {
-      var baseX = x - face * (2 + tb * 1.6);
-      var baseY = y - 9 - tb * 1.2;
-      var sway = Math.sin(t * 2.6 + tb * 1.7 + e.seed) * 2.6;
-      var tx = baseX - face * (7 + tb * 2) + sway * 0.4;
-      var ty = baseY - 10 - tb * 2 + Math.sin(t * 3.1 + tb) * 1.6;
-      g.strokeStyle = hurt ? '#d8b8d8' : '#1a0a1e'; g.lineWidth = 3.4 - tb * 0.4;
+    for (var tb = 0; tb < 6; tb++) {
+      var baseX = x - face * (2 + tb * 1.7);
+      var baseY = y - 10 - tb * 1.25;
+      var sway = Math.sin(t * 2.6 + tb * 1.7 + e.seed) * 3.2;
+      var tx = baseX - face * (9 + tb * 2.6) + sway * 0.5;
+      var ty = baseY - 12 - tb * 2.4 + Math.sin(t * 3.1 + tb) * 2;
+      g.strokeStyle = hurt ? '#d8b8d8' : '#1a0a1e'; g.lineWidth = 4.4 - tb * 0.32;
       g.beginPath();
       g.moveTo(baseX, baseY);
-      g.quadraticCurveTo(baseX - face * 5 + sway, baseY - 6, tx, ty);
+      g.quadraticCurveTo(baseX - face * 6 + sway, baseY - 7, tx, ty);
       g.stroke();
-      g.strokeStyle = tb % 2 ? skinM : skin; g.lineWidth = 2.4 - tb * 0.3;
+      g.strokeStyle = tb % 2 ? skinM : skin; g.lineWidth = 3.1 - tb * 0.24;
       g.beginPath();
       g.moveTo(baseX, baseY);
-      g.quadraticCurveTo(baseX - face * 5 + sway, baseY - 6, tx, ty);
+      g.quadraticCurveTo(baseX - face * 6 + sway, baseY - 7, tx, ty);
       g.stroke();
-      fillCircle(g, tx, ty, 1.1, vein);
+      fillCircle(g, tx, ty, 1.35, vein);
     }
 
-    /* pernas alongadas e pés com garras */
-    var l1 = x - face * 3 + step, l2 = x + face * 3 - step;
-    g.strokeStyle = skinD; g.lineWidth = 4.2;
-    g.beginPath(); g.moveTo(x - face * 3, y + 1); g.lineTo(l1 - 1, y + 5); g.lineTo(l1, y + 8); g.stroke();
-    g.beginPath(); g.moveTo(x + face * 3, y + 1); g.lineTo(l2 + 1, y + 5); g.lineTo(l2, y + 8); g.stroke();
-    g.strokeStyle = skin; g.lineWidth = 3;
-    g.beginPath(); g.moveTo(x - face * 3, y + 1); g.lineTo(l1 - 1, y + 5); g.lineTo(l1, y + 8); g.stroke();
-    g.beginPath(); g.moveTo(x + face * 3, y + 1); g.lineTo(l2 + 1, y + 5); g.lineTo(l2, y + 8); g.stroke();
-    g.strokeStyle = bone; g.lineWidth = 0.9;
-    for (var ft = 0; ft < 3; ft++) {
+    /* pernas grossas e pés com garras */
+    var l1 = x - face * 4 + step, l2 = x + face * 4 - step;
+    g.strokeStyle = skinD; g.lineWidth = 6.6;
+    g.beginPath(); g.moveTo(x - face * 4, y + 1); g.lineTo(l1 - 1.6, y + 5.6); g.lineTo(l1, y + 9.4); g.stroke();
+    g.beginPath(); g.moveTo(x + face * 4, y + 1); g.lineTo(l2 + 1.6, y + 5.6); g.lineTo(l2, y + 9.4); g.stroke();
+    g.strokeStyle = skin; g.lineWidth = 4.8;
+    g.beginPath(); g.moveTo(x - face * 4, y + 1); g.lineTo(l1 - 1.6, y + 5.6); g.lineTo(l1, y + 9.4); g.stroke();
+    g.beginPath(); g.moveTo(x + face * 4, y + 1); g.lineTo(l2 + 1.6, y + 5.6); g.lineTo(l2, y + 9.4); g.stroke();
+    fillEllipse(g, l1, y + 9.9, 5, 2.9, skinD);
+    fillEllipse(g, l2, y + 9.9, 5, 2.9, skinD);
+    g.strokeStyle = bone; g.lineWidth = 1.4;
+    for (var ft = 0; ft < 4; ft++) {
       g.beginPath();
-      g.moveTo(l1, y + 8);
-      g.lineTo(l1 - 2 + ft * 2, y + 10);
+      g.moveTo(l1 - 1.4 + ft * 1, y + 9.8);
+      g.lineTo(l1 - 3.6 + ft * 2.3, y + 13);
       g.stroke();
       g.beginPath();
-      g.moveTo(l2, y + 8);
-      g.lineTo(l2 - 2 + ft * 2, y + 10);
+      g.moveTo(l2 - 1.4 + ft * 1, y + 9.8);
+      g.lineTo(l2 - 3.6 + ft * 2.3, y + 13);
       g.stroke();
     }
 
-    /* tronco corcunda */
-    fillEllipse(g, x, y - 5, 8.4, 10.5, skinD);
-    fillEllipse(g, x, y - 6, 7, 9.4, skin);
-    fillEllipse(g, x - face * 1.2, y - 7, 5.4, 7.4, skinM);
+    /* corcunda, ombros largos e tronco maciço */
+    fillEllipse(g, x - face * 2.8, y - 12.5, 12.6, 9.8, skinD);
+    fillEllipse(g, x - face * 3, y - 13, 10.8, 8.2, skinM);
+    fillEllipse(g, x - face * 9.4, y - 12.2, 7.6, 6.8, skinD);
+    fillEllipse(g, x + face * 9.4, y - 12.2, 7.9, 7.1, skinD);
+    fillEllipse(g, x - face * 9.5, y - 12.7, 6.2, 5.4, skin);
+    fillEllipse(g, x + face * 9.6, y - 12.7, 6.5, 5.7, skinM);
+    fillEllipse(g, x, y - 5.8, 11, 12.8, skinD);
+    fillEllipse(g, x, y - 6.9, 9.5, 11.5, skin);
+    fillEllipse(g, x - face * 1.6, y - 8, 7.3, 9.1, skinM);
 
-    /* costelas expostas */
-    fillEllipse(g, x + face * 0.8, y - 6, 4.6, 6.4, gore);
-    g.strokeStyle = bone; g.lineWidth = 1.1;
-    for (var rb = 0; rb < 4; rb++) {
+    /* costelas expostas e núcleo pulsante */
+    fillEllipse(g, x + face * 0.9, y - 6.3, 6.6, 8.8, gore);
+    g.strokeStyle = bone; g.lineWidth = 1.55;
+    for (var rb = 0; rb < 5; rb++) {
       g.beginPath();
-      g.arc(x + face * 0.8, y - 8.2 + rb * 2, 4 - rb * 0.35, -1, 1.15);
+      g.arc(x + face * 0.9, y - 9.8 + rb * 2.35, 5.9 - rb * 0.34, -1.08, 1.24);
       g.stroke();
     }
     g.beginPath();
-    g.moveTo(x + face * 0.8, y - 12);
-    g.lineTo(x + face * 0.8, y - 1);
+    g.moveTo(x + face * 0.9, y - 14.4);
+    g.lineTo(x + face * 0.9, y - 0.2);
     g.stroke();
+    g.globalAlpha = 0.5 + pulse * 0.5;
+    fillCircle(g, x + face * 1.3, y - 7.2, 2.8 + pulse * 0.7, e.rEnraged ? '#ffb03a' : '#ff3a2a');
+    g.globalAlpha = 0.55 + 0.45 * emerge;
 
-    /* espinhos nos ombros */
+    /* placas e espinhos de osso nos ombros e na coluna */
     g.fillStyle = bone;
-    for (var spk = 0; spk < 3; spk++) {
+    for (var sd = -1; sd <= 1; sd += 2) {
+      for (var bp = 0; bp < 4; bp++) {
+        var bx0 = x + sd * face * (6.4 + bp * 2.5);
+        var by0 = y - 15.2 - bp * 0.65;
+        g.beginPath();
+        g.moveTo(bx0 - 2.1, by0);
+        g.lineTo(bx0 + sd * face * (2.7 + bp * 0.55), by0 - 7.1 - bp * 1);
+        g.lineTo(bx0 + 2.1, by0);
+        g.fill();
+      }
+    }
+    for (var spn = 0; spn < 6; spn++) {
+      var sy = y - 7.5 - spn * 2.5;
+      var sx = x - face * (3.6 + spn * 0.32);
       g.beginPath();
-      g.moveTo(x - face * (2 + spk * 2), y - 12.5);
-      g.lineTo(x - face * (4 + spk * 2), y - 17.5 - spk);
-      g.lineTo(x - face * (0.6 + spk * 2), y - 12.5);
+      g.moveTo(sx - 1.5, sy);
+      g.lineTo(sx - face * 4, sy - 2.8);
+      g.lineTo(sx + 1.5, sy);
       g.fill();
     }
 
-    /* braços longos com garras */
-    var reach = 6 + wind * 8 + charge * 3;
+    /* placas de osso no peito e veias saltadas */
+    g.strokeStyle = bone; g.lineWidth = 2;
+    g.beginPath();
+    g.moveTo(x - face * 7.4, y - 16.8);
+    g.quadraticCurveTo(x - face * 2.5, y - 14.2, x + face * 1.6, y - 15.6);
+    g.moveTo(x + face * 7.8, y - 16.2);
+    g.quadraticCurveTo(x + face * 3, y - 13.6, x + face * 0.9, y - 14.8);
+    g.stroke();
+    g.strokeStyle = vein; g.lineWidth = 1.25;
+    g.beginPath();
+    g.moveTo(x - face * 10, y - 16);
+    g.quadraticCurveTo(x - face * 5.5, y - 13, x - face * 3, y - 9);
+    g.moveTo(x + face * 9.5, y - 17);
+    g.quadraticCurveTo(x + face * 5.5, y - 13, x + face * 4.5, y - 8);
+    g.stroke();
+
+    /* braços enormes com garras */
+    var reach = 9 + wind * 12 + charge * 6;
     var armData = [
-      { sx: x - face * 6, sy: y - 11.5, ex: x - face * 10, ey: y - 4.5,
-        hx: x - face * 5 + ax * reach * 0.6, hy: y - 1 + ay * reach * 0.6 },
-      { sx: x + face * 6, sy: y - 11.5, ex: x + face * 11, ey: y - 5,
-        hx: x + face * 4 + ax * reach, hy: y - 4 + ay * reach }
+      { sx: x - face * 9.4, sy: y - 13.8, ex: x - face * 18, ey: y - 5.8,
+        hx: x - face * 14 + ax * reach * 0.6, hy: y + 1 + ay * reach * 0.8 },
+      { sx: x + face * 9.4, sy: y - 13.8, ex: x + face * 19, ey: y - 6.2,
+        hx: x + face * 15 + ax * reach, hy: y - 1.5 + ay * reach }
     ];
     for (var ar = 0; ar < armData.length; ar++) {
       var A = armData[ar];
-      g.strokeStyle = skinD; g.lineWidth = 4.2 - ar * 0.3;
+      g.strokeStyle = skinD; g.lineWidth = 6.9 - ar * 0.4;
       g.beginPath(); g.moveTo(A.sx, A.sy); g.lineTo(A.ex, A.ey); g.lineTo(A.hx, A.hy); g.stroke();
-      g.strokeStyle = ar ? skinM : skin; g.lineWidth = 3.1 - ar * 0.2;
+      g.strokeStyle = ar ? skinM : skin; g.lineWidth = 5.3 - ar * 0.25;
       g.beginPath(); g.moveTo(A.sx, A.sy); g.lineTo(A.ex, A.ey); g.lineTo(A.hx, A.hy); g.stroke();
-      g.strokeStyle = skinL; g.lineWidth = 0.8;
-      g.beginPath(); g.moveTo(A.sx + 0.6, A.sy + 0.6); g.lineTo(A.ex + 0.6, A.ey); g.stroke();
+      g.strokeStyle = skinL; g.lineWidth = 1.35;
+      g.beginPath(); g.moveTo(A.sx + 0.8, A.sy + 1); g.lineTo(A.ex + 0.8, A.ey); g.stroke();
 
-      fillCircle(g, A.hx, A.hy, 2.6 - ar * 0.2, skinD);
-      fillCircle(g, A.hx, A.hy, 1.9 - ar * 0.1, skinM);
-      g.strokeStyle = bone; g.lineWidth = 1;
-      for (var cl = -1; cl <= 1; cl++) {
+      /* músculo do braço e espinho de osso no cotovelo */
+      fillCircle(g, (A.sx + A.ex) / 2, (A.sy + A.ey) / 2, 4.4 - ar * 0.3, skinD);
+      fillCircle(g, (A.sx + A.ex) / 2, (A.sy + A.ey) / 2 - 0.3, 3.5 - ar * 0.2, ar ? skinM : skin);
+      g.fillStyle = bone;
+      g.beginPath();
+      g.moveTo(A.ex - 1.4, A.ey);
+      g.lineTo(A.ex - face * 3.8, A.ey - 3.1);
+      g.lineTo(A.ex + 1.4, A.ey);
+      g.fill();
+
+      fillCircle(g, A.hx, A.hy, 4.5 - ar * 0.3, skinD);
+      fillCircle(g, A.hx, A.hy, 3.4 - ar * 0.2, skinM);
+      g.strokeStyle = bone; g.lineWidth = 1.55;
+      for (var cl = -2; cl <= 2; cl++) {
         g.beginPath();
         g.moveTo(A.hx, A.hy);
-        g.lineTo(A.hx + ax * 4.4 + cl * 1.6, A.hy + ay * 4.4 + cl * 1);
+        g.lineTo(A.hx + ax * (6.5 + Math.abs(cl) * 0.6) + cl * 2,
+          A.hy + ay * (6.5 + Math.abs(cl) * 0.6) + cl * 1.3);
         g.stroke();
       }
     }
 
-    /* cabeça alongada */
-    var hx = x + face * 1.6 + ax * 1.2;
-    var hy = y - 21 - wind * 1.5;
-    fillEllipse(g, x + face * 1.4, y - 13.6, 3.6, 4, skinD);
-    fillEllipse(g, hx, hy, 7.4, 6.2, skinD);
-    fillEllipse(g, hx + face, hy - 0.4, 6.2, 5.2, skinM);
-    fillEllipse(g, hx + face * 1.8, hy + 3.6, 5, 2.4, skinD);
-    fillEllipse(g, hx + face * 1.8, hy + 3.4, 4.2, 1.8, skin);
+    /* cabeça larga e monstruosa */
+    var hx = x + face * 2.4 + ax * 1.8;
+    var hy = y - 20.5 - wind * 2;
+    fillEllipse(g, x + face * 1.8, y - 13.4, 5.4, 5.8, skinD);
+    fillEllipse(g, hx, hy, 9.8, 8.2, skinD);
+    fillEllipse(g, hx + face, hy - 0.4, 8.1, 6.8, skinM);
+    fillEllipse(g, hx + face * 2.5, hy + 4.8, 7.4, 3.6, skinD);
+    fillEllipse(g, hx + face * 2.5, hy + 4.6, 6.3, 2.8, skin);
+    fillEllipse(g, hx + face * 5.8, hy + 3.4, 3.2, 3.9, skinD);
+    fillEllipse(g, hx + face * 5.9, hy + 3.2, 2.5, 3.1, skin);
 
-    /* boca escancarada e presas */
-    g.fillStyle = '#24040e';
-    g.fillRect(hx - 3 + face * 1.4, hy + 3, 6.4, 2.4);
+    /* chifres e crista de osso */
     g.fillStyle = bone;
-    for (var tt = 0; tt < 5; tt++) {
+    g.beginPath();
+    g.moveTo(hx - face * 5.8, hy - 5.2);
+    g.lineTo(hx - face * 15, hy - 14.5);
+    g.lineTo(hx - face * 3.6, hy - 2.1);
+    g.fill();
+    g.beginPath();
+    g.moveTo(hx + face * 4.8, hy - 5.8);
+    g.lineTo(hx + face * 11, hy - 15);
+    g.lineTo(hx + face * 2.8, hy - 3.2);
+    g.fill();
+    g.beginPath();
+    g.moveTo(hx - face * 2.4, hy - 7);
+    g.lineTo(hx - face * 1.6, hy - 13.4);
+    g.lineTo(hx + face * 0.9, hy - 6.6);
+    g.fill();
+
+    /* boca escancarada, presas e baba */
+    g.fillStyle = '#1a020a';
+    fillEllipse(g, hx + face * 2.5, hy + 5, 7.1, 3, '#1a020a');
+    g.fillStyle = 'rgba(190,40,70,0.85)';
+    fillEllipse(g, hx + face * 2.5, hy + 5.7, 5.6, 1.7, 'rgba(190,40,70,0.85)');
+    g.fillStyle = bone;
+    for (var tt = 0; tt < 8; tt++) {
       g.beginPath();
-      g.moveTo(hx - 2.6 + tt * 1.3 + face * 1.4, hy + 3);
-      g.lineTo(hx - 2.2 + tt * 1.3 + face * 1.4, hy + 4.5);
-      g.lineTo(hx - 1.8 + tt * 1.3 + face * 1.4, hy + 3);
+      g.moveTo(hx - 4.6 + tt * 1.32 + face * 2.5, hy + 3.4);
+      g.lineTo(hx - 4.1 + tt * 1.32 + face * 2.5, hy + 5.6);
+      g.lineTo(hx - 3.6 + tt * 1.32 + face * 2.5, hy + 3.4);
       g.fill();
     }
-    g.fillStyle = 'rgba(190,40,70,0.8)';
-    g.fillRect(hx + face * 2.2, hy + 5, 0.8, 2.4);
+    /* presas maiores nos cantos da boca */
+    g.beginPath();
+    g.moveTo(hx - 4.9 + face * 2.5, hy + 3.4);
+    g.lineTo(hx - 5.5 + face * 2.5, hy + 8.2);
+    g.lineTo(hx - 3.6 + face * 2.5, hy + 3.4);
+    g.fill();
+    g.beginPath();
+    g.moveTo(hx + 5.1 + face * 2.5, hy + 3.4);
+    g.lineTo(hx + 5.8 + face * 2.5, hy + 8);
+    g.lineTo(hx + 3.8 + face * 2.5, hy + 3.4);
+    g.fill();
+    g.strokeStyle = 'rgba(210,80,100,0.8)'; g.lineWidth = 0.9;
+    g.beginPath();
+    g.moveTo(hx + face * 2.5, hy + 7);
+    g.lineTo(hx + face * 2.5, hy + 10.2);
+    g.stroke();
+    fillCircle(g, hx + face * 2.5, hy + 10.6, 0.8, 'rgba(210,80,100,0.8)');
 
-    /* olho gigante rachado */
-    var ex = hx + face * 1.4, ey = hy - 1;
+    /* olho gigante rachado e olhos menores nas costas */
+    var ex = hx + face * 1.8, ey = hy - 1;
+    g.fillStyle = bone;
+    g.beginPath();
+    g.moveTo(ex - face * 6.4, ey - 2.2);
+    g.lineTo(ex - face * 2.9, ey - 4.8);
+    g.lineTo(ex - face * 2.2, ey - 2.2);
+    g.fill();
+    g.beginPath();
+    g.moveTo(ex + face * 6.2, ey - 2.5);
+    g.lineTo(ex + face * 3, ey - 4.9);
+    g.lineTo(ex + face * 2.3, ey - 2.3);
+    g.fill();
     g.globalAlpha = 0.35 + pulse * 0.35;
-    fillCircle(g, ex, ey, 7.2, '#ff2a2a');
+    fillCircle(g, ex, ey, 6.6, '#ff2a2a');
     g.globalAlpha = 0.55 + 0.45 * emerge;
-    fillEllipse(g, ex, ey, 4.8, 4.2, eyeD);
-    fillEllipse(g, ex, ey, 3.9, 3.5, eyeC);
+    fillEllipse(g, ex, ey, 4.6, 3.9, eyeD);
+    fillEllipse(g, ex, ey, 3.7, 3.2, eyeC);
     g.fillStyle = '#160004';
     g.beginPath();
-    g.ellipse(ex + face * 0.4, ey, 0.9, 2.9, 0, 0, TAU);
+    g.ellipse(ex + face * 0.4, ey, 0.9, 2.7, 0, 0, TAU);
     g.fill();
-    g.strokeStyle = '#4a0008'; g.lineWidth = 0.8;
+    g.strokeStyle = '#4a0008'; g.lineWidth = 0.85;
     g.beginPath();
-    g.moveTo(ex - 2.4, ey - 2.6); g.lineTo(ex - 1.2, ey - 0.4); g.lineTo(ex - 2.2, ey + 1.6);
-    g.moveTo(ex + 2.2, ey - 2); g.lineTo(ex + 1.4, ey + 0.8);
+    g.moveTo(ex - 2.3, ey - 2.4); g.lineTo(ex - 1.1, ey - 0.3); g.lineTo(ex - 2.1, ey + 1.4);
+    g.moveTo(ex + 2.1, ey - 1.8); g.lineTo(ex + 1.4, ey + 0.7);
     g.stroke();
-    g.fillStyle = 'rgba(255,255,255,0.85)';
-    g.fillRect(ex - 1.6, ey - 1.8, 1, 1);
+    g.fillStyle = 'rgba(255,255,255,0.9)';
+    g.fillRect(ex - 1.5, ey - 1.7, 1, 1);
+    fillCircle(g, ex - face * 6.2, ey - 2.4, 1.5, eyeD);
+    fillCircle(g, ex - face * 6.2, ey - 2.4, 0.95, eyeC);
+    fillCircle(g, ex - face * 7, ey + 0.9, 1.1, eyeD);
+    fillCircle(g, ex - face * 7, ey + 0.9, 0.65, eyeC);
 
     /* veias e brilho de mutação */
-    g.strokeStyle = vein; g.lineWidth = 0.7;
+    g.strokeStyle = vein; g.lineWidth = 1.1;
     g.beginPath();
-    g.moveTo(x - face * 4, y - 9); g.lineTo(x - face * 1, y - 5); g.lineTo(x - face * 3, y - 1);
-    g.moveTo(x + face * 3, y - 11); g.lineTo(x + face * 1, y - 6);
+    g.moveTo(x - face * 5, y - 10); g.lineTo(x - face * 1, y - 5); g.lineTo(x - face * 4, y - 0.5);
+    g.moveTo(x + face * 4, y - 12); g.lineTo(x + face * 1.2, y - 6);
+    g.moveTo(x + face * 6, y - 16); g.lineTo(x + face * 10, y - 9); g.lineTo(x + face * 9, y - 3);
     g.stroke();
     if (wind > 0 || e.transforming) {
       g.globalAlpha = 0.16 + wind * 0.14;
@@ -2282,7 +2388,7 @@ var Art = (function () {
     var air = e.airOff || 0;
     var shadowScale = 1 - clamp(air / 150, 0, 0.45);
     if (e.form === 'monster') {
-      drawShadow(g, e.x, e.y + 11, 15 * shadowScale, 5 * shadowScale, 0.42 * shadowScale);
+      drawShadow(g, e.x, e.y + 11, 24 * shadowScale, 7.5 * shadowScale, 0.48 * shadowScale);
     } else {
       drawShadow(g, e.x, e.y + 8, 7.5 * shadowScale, 3 * shadowScale, 0.34 * shadowScale);
     }
